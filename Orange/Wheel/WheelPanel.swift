@@ -32,7 +32,6 @@ final class WheelPanel: NSPanel {
 final class WheelDropView: NSView {
     weak var controller: WheelController?
     var interactive = false
-    private var previousFlags: NSEvent.ModifierFlags = []
     /// Faixa de baixo, onde ficam os botões de modo.
     private let chipsHeight: CGFloat = 26
 
@@ -67,17 +66,12 @@ final class WheelDropView: NSView {
     override func mouseMoved(with event: NSEvent) { if interactive { controller?.hover(offset: offset(for: event)) } }
     override func mouseExited(with event: NSEvent) { if interactive { controller?.hover(offset: nil) } }
     override func mouseDown(with event: NSEvent) { if interactive { controller?.click(offset: offset(for: event)) } }
-    override func keyDown(with event: NSEvent) { controller?.handleKey(Int(event.keyCode)) }
-
-    /// Ignora as teclas do próprio atalho (⌥⌘C) que ainda estão pressionadas.
-    func resetModifiers() { previousFlags = NSEvent.modifierFlags }
-
-    override func flagsChanged(with event: NSEvent) {
-        let flags = event.modifierFlags
-        for key in ModifierKey.allCases where flags.contains(key.eventFlag) && !previousFlags.contains(key.eventFlag) {
-            if let mode = AppSettings.shared.mode(for: key) { controller?.switchMode(mode) }
-        }
-        previousFlags = flags
+    override func keyDown(with event: NSEvent) {
+        let code = Int(event.keyCode)
+        guard let mode = AppSettings.shared.mode(forKeyCode: code) else { controller?.handleKey(code); return }
+        // A tecla do próprio atalho (⌥⌘C) pode ainda estar pressionada: não conta como troca de modo.
+        guard !event.isARepeat, event.modifierFlags.isDisjoint(with: [.command, .option, .control]) else { return }
+        controller?.switchMode(mode)
     }
 
     // MARK: Arrastar e soltar

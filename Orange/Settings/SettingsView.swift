@@ -7,16 +7,23 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section("Teclas da roda") {
-                Picker("Converter", selection: $settings.convertModifier) { modifierOptions }
-                Picker("Ferramentas", selection: $settings.toolsModifier) { modifierOptions }
-                Picker("Ações", selection: $settings.actionsModifier) { modifierOptions }
+                ForEach(WheelMode.allCases, id: \.self) { mode in
+                    KeyRecorderRow(title: mode.title, key: settings.key(for: mode), parse: KeyShortcut.wheelKey) { settings.setKey($0, for: mode) }
+                }
+                Text("Para trocar, clique na tecla e aperte a nova. Vale letra ou sinal; os números já escolhem os itens.")
+                    .font(.caption).foregroundStyle(.secondary)
                 Text("Comece a arrastar, toque na tecla e solte o arquivo no formato. Esc cancela.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Sem arrastar") {
-                Toggle("Usar ⌥⌘C no Finder para converter a seleção", isOn: $settings.finderHotKeyEnabled)
-                Text("Com isto ligado, ⌥⌘C deixa de copiar o caminho do arquivo no Finder. Para isso, use Ações → Caminho.")
+                Toggle("Usar um atalho no Finder para abrir a roda", isOn: $settings.finderHotKeyEnabled)
+                KeyRecorderRow(title: "Atalho", key: settings.finderShortcut, parse: KeyShortcut.finderShortcut) { settings.finderShortcut = $0 }
+                    .disabled(!settings.finderHotKeyEnabled)
+                Text(settings.finderShortcut == .finderDefault
+                     ? "Com isto ligado, ⌥⌘C deixa de copiar o caminho do arquivo no Finder. Para isso, use Ações → Caminho."
+                     : "Use pelo menos dois destes: ⌘, ⌥, ⌃ e ⇧, mais uma letra, número ou sinal.")
                     .font(.caption).foregroundStyle(.secondary)
+                Button("Restaurar teclas padrão") { settings.resetKeys() }
             }
             Section("Resultado") {
                 Picker("Salvar", selection: $settings.outputLocation) {
@@ -50,10 +57,6 @@ struct SettingsView: View {
         .frame(width: 540, height: 640)
         .background(Brand.background)
         .tint(Brand.orange)
-    }
-
-    private var modifierOptions: some View {
-        ForEach(ModifierKey.allCases) { key in Text("\(key.symbol) \(key.title)").tag(key) }
     }
 }
 

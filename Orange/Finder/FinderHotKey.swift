@@ -1,10 +1,11 @@
 import AppKit
 import Carbon.HIToolbox
 
-/// Atalho ⌥⌘C. Só fica registrado enquanto o Finder está na frente, para não
+/// Atalho do Finder (⌥⌘C, se o usuário não trocar). Só fica registrado enquanto o Finder está na frente, para não
 /// tomar a mesma combinação de outros apps. Não precisa de Acessibilidade.
 @MainActor
 final class FinderHotKey {
+    static let signature = OSType(0x4F524343) // "ORCC"
     var action: (() -> Void)?
     private var hotKey: EventHotKeyRef?
     private var eventHandler: EventHandlerRef?
@@ -15,10 +16,18 @@ final class FinderHotKey {
         didSet { refresh(frontmost: NSWorkspace.shared.frontmostApplication) }
     }
 
+    var shortcut = KeyShortcut.finderDefault {
+        didSet {
+            guard shortcut != oldValue else { return }
+            unregister()
+            refresh(frontmost: NSWorkspace.shared.frontmostApplication)
+        }
+    }
+
     init() {
         var type = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-        InstallEventHandler(GetApplicationEventTarget(), { _, _, context in
-            guard let context else { return noErr }
+        InstallEventHandler(GetApplicationEventTarget(), { _, event, context in
+            guard let context, let id = EventHotKeyID(event: event), id.signature == FinderHotKey.signature else { return OSStatus(eventNotHandledErr) }
             let owner = Unmanaged<FinderHotKey>.fromOpaque(context).takeUnretainedValue()
             DispatchQueue.main.async { MainActor.assumeIsolated { owner.action?() } }
             return noErr
@@ -32,12 +41,16 @@ final class FinderHotKey {
     private func refresh(frontmost: NSRunningApplication?) {
         let wanted = isEnabled && frontmost?.bundleIdentifier == "com.apple.finder"
         if wanted, hotKey == nil {
-            let id = EventHotKeyID(signature: OSType(0x4F524343), id: 1) // "ORCC"
-            let status = RegisterEventHotKey(UInt32(kVK_ANSI_C), UInt32(optionKey | cmdKey), id, GetApplicationEventTarget(), 0, &hotKey)
-            if status != noErr { NSLog("Atalho ⌥⌘C indisponível: \(status)") }
-        } else if !wanted, let current = hotKey {
-            UnregisterEventHotKey(current)
-            hotKey = nil
+            let id = EventHotKeyID(signature: Self.signature, id: 1)
+            let status = RegisterEventHotKey(UInt32(shortcut.keyCode), shortcut.carbonModifiers, id, GetApplicationEventTarget(), 0, &hotKey)
+            if status != noErr { NSLog("Atalho \(shortcut.symbol) indisponível: \(status)") }
+        } else if !wanted {
+            unregister()
         }
+    }
+
+    private func unregister() {
+        if let hotKey { UnregisterEventHotKey(hotKey) }
+        hotKey = nil
     }
 }

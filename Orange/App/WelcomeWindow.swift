@@ -15,10 +15,10 @@ struct WelcomeView: View {
                 }
             }
             VStack(alignment: .leading, spacing: 10) {
-                step(settings.convertModifier.symbol, "Converter", "Arraste um arquivo, toque em \(settings.convertModifier.title) e solte no formato.")
-                step(settings.toolsModifier.symbol, "Ferramentas", "Toque em \(settings.toolsModifier.title) ao arrastar para comprimir, recortar, juntar e mais.")
-                step(settings.actionsModifier.symbol, "Ações", "Toque em \(settings.actionsModifier.title) ao arrastar para enviar pelo Blip, copiar, mover e mais.")
-                step("⌥⌘C", "Sem arrastar", "Selecione no Finder, aperte ⌥⌘C e clique no formato.")
+                step(settings.convertKey.symbol, "Converter", "Arraste um arquivo, toque em \(settings.convertKey.symbol) e solte no formato.")
+                step(settings.toolsKey.symbol, "Ferramentas", "Toque em \(settings.toolsKey.symbol) ao arrastar para comprimir, recortar, juntar e mais.")
+                step(settings.actionsKey.symbol, "Ações", "Toque em \(settings.actionsKey.symbol) ao arrastar para enviar pelo Blip, copiar, mover e mais.")
+                step(settings.finderShortcut.symbol, "Sem arrastar", "Selecione no Finder, aperte \(settings.finderShortcut.symbol) e clique no formato.")
             }
             Text("Também dá para escolher com as teclas 1 a 9 ou com as setas e Return. Esc cancela. Tudo roda no seu Mac.")
                 .font(.callout).foregroundStyle(.secondary)

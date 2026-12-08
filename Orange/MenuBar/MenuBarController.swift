@@ -29,8 +29,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         header.isEnabled = false
         menu.addItem(.separator())
 
-        let convert = add(menu, "Converter seleção do Finder…", #selector(runConvertSelection), settings.finderHotKeyEnabled ? "c" : "")
-        convert.keyEquivalentModifierMask = [.option, .command]
+        let convert = add(menu, "Converter seleção do Finder…", #selector(runConvertSelection), settings.finderHotKeyEnabled ? settings.finderShortcut.character.lowercased() : "")
+        convert.keyEquivalentModifierMask = settings.finderShortcut.flags
         convert.isEnabled = !settings.isPaused
         add(menu, settings.isPaused ? "Retomar" : "Pausar", #selector(togglePause))
         menu.addItem(.separator())

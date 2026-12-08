@@ -18,12 +18,14 @@ Precisa do macOS 14 ou mais novo, em Mac com Apple Silicon ou Intel. Não há ve
 
 ## Como usar
 
-- **Arrastando:** arraste um arquivo, toque em ⇧ e solte no formato. ⌘ abre as ferramentas e ⌃ abre as ações.
+- **Arrastando:** arraste um arquivo, toque em Z e solte no formato. X abre as ferramentas e C abre as ações.
 - **Sem arrastar:** selecione no Finder, aperte ⌥⌘C e clique no formato. O macOS pede acesso ao Finder na primeira vez.
 - **Teclado:** 1 a 9 escolhe direto; setas e Return também. Esc cancela.
 - **Menu:** mostra as conversões recentes e tem o botão Pausar.
 
 O atalho ⌥⌘C só vale com o Finder na frente e substitui o "Copiar como Nome do Caminho". Dá para desligar nos Ajustes.
+
+As teclas Z, X e C e o atalho ⌥⌘C podem ser trocados em **Ajustes**: clique na tecla e aperte a nova.
 
 ## Formatos
 

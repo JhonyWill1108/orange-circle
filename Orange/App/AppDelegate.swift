@@ -41,6 +41,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settings.$isPaused.combineLatest(settings.$finderHotKeyEnabled).sink { [weak self] paused, enabled in
             self?.hotKey.isEnabled = enabled && !paused
         }.store(in: &subscriptions)
+        settings.$finderShortcut.removeDuplicates().sink { [weak self] shortcut in
+            self?.hotKey.shortcut = shortcut
+        }.store(in: &subscriptions)
         if !AppSettings.shared.hasSeenWelcome {
             WelcomeWindowController.shared.show()
         }
@@ -60,13 +63,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func handle(_ event: DragGestureMonitor.Event) {
-        let settings = AppSettings.shared
         switch event {
         case .dragBegan:
-            // Nothing is shown until a modifier is tapped; remember the drag.
+            // Nothing is shown until a wheel key is tapped; remember the drag.
             pendingDrag = event
-        case .modifierTapped(let key):
-            guard let mode = settings.mode(for: key) else { return }
+        case .modeKeyTapped(let mode):
             if wheel.isVisible {
                 wheel.switchMode(mode)
             } else if case .dragBegan(let urls, _)? = pendingDrag {

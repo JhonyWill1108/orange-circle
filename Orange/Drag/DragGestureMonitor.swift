@@ -5,14 +5,15 @@ import Carbon.HIToolbox
 ///
 /// Reconstructed from Tangerine: the app keeps `NSPasteboard(name: .drag)`,
 /// remembers its `changeCount` on left-mouse-down, and treats an increase while
-/// the button is held as the start of a drag. Modifier taps and the few
-/// navigation keys are read by polling `CGEventSource` state at 60 Hz, which
-/// also catches the mouse-up that drag sessions swallow from global monitors.
+/// the button is held as the start of a drag. The wheel keys and the few
+/// navigation keys are system hot keys registered only during the drag (see
+/// `DragHotKeys`). Polling the mouse button at 60 Hz catches the
+/// mouse-up that drag sessions swallow from global monitors.
 @MainActor
 final class DragGestureMonitor {
     enum Event {
         case dragBegan(urls: [URL], location: NSPoint)
-        case modifierTapped(ModifierKey)
+        case modeKeyTapped(WheelMode)
         case keyPressed(Int)
         case dragEnded
     }
@@ -25,11 +26,12 @@ final class DragGestureMonitor {
     private var changeCountBeforeMouseDown = 0
     private var mouseDown = false
     private var dragging = false
-    private var previousFlags: CGEventFlags = []
-    private var previousKeys: Set<Int> = []
-    private let watchedKeys = [kVK_Return, kVK_ANSI_KeypadEnter, kVK_Escape, kVK_LeftArrow, kVK_RightArrow, kVK_UpArrow, kVK_DownArrow, kVK_Space] + WheelKeys.digits.keys
+    private let hotKeys = DragHotKeys()
+    /// Esc fica de fora: é o Finder que cancela o arrasto.
+    private let navigationKeys = [kVK_Return, kVK_ANSI_KeypadEnter, kVK_LeftArrow, kVK_RightArrow, kVK_UpArrow, kVK_DownArrow, kVK_Space] + WheelKeys.digits.keys
 
     func start() {
+        hotKeys.action = { [weak self] code in self?.received(code) }
         let mask: NSEvent.EventTypeMask = [.leftMouseDown, .leftMouseDragged, .leftMouseUp]
         if let global = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: { [weak self] event in
             Task { @MainActor in self?.handle(event) }
@@ -44,6 +46,7 @@ final class DragGestureMonitor {
         monitors.forEach { NSEvent.removeMonitor($0) }
         monitors.removeAll()
         stopPolling()
+        hotKeys.unregisterAll()
         mouseDown = false
         dragging = false
     }
@@ -51,6 +54,7 @@ final class DragGestureMonitor {
     private func handle(_ event: NSEvent) {
         switch event.type {
         case .leftMouseDown:
+            hotKeys.unregisterAll()
             changeCountBeforeMouseDown = dragPasteboard.changeCount
             mouseDown = true
             dragging = false
@@ -71,8 +75,7 @@ final class DragGestureMonitor {
         let urls = (dragPasteboard.readObjects(forClasses: [NSURL.self], options: options) as? [URL]) ?? []
         guard !urls.isEmpty else { return }
         dragging = true
-        previousFlags = CGEventSource.flagsState(.combinedSessionState)
-        previousKeys = pressedKeys()
+        hotKeys.register(WheelMode.allCases.map { AppSettings.shared.key(for: $0).keyCode })
         handler?(.dragBegan(urls: urls, location: NSEvent.mouseLocation))
     }
 
@@ -93,27 +96,23 @@ final class DragGestureMonitor {
     private func poll() {
         guard mouseDown else { stopPolling(); return }
         guard CGEventSource.buttonState(.combinedSessionState, button: .left) else { endDrag(); return }
-        if !dragging { checkForDrag(); return }
-
-        let flags = CGEventSource.flagsState(.combinedSessionState)
-        for key in ModifierKey.allCases where flags.contains(key.cgFlag) && !previousFlags.contains(key.cgFlag) {
-            handler?(.modifierTapped(key))
-        }
-        previousFlags = flags
-
-        let keys = pressedKeys()
-        for code in keys.subtracting(previousKeys) { handler?(.keyPressed(code)) }
-        previousKeys = keys
+        if !dragging { checkForDrag() }
     }
 
-    private func pressedKeys() -> Set<Int> {
-        var pressed = Set<Int>()
-        for code in watchedKeys where CGEventSource.keyState(.combinedSessionState, key: CGKeyCode(code)) { pressed.insert(code) }
-        return pressed
+    private func received(_ code: Int) {
+        guard dragging else { return }
+        if let mode = AppSettings.shared.mode(forKeyCode: code) {
+            // Só com a roda aberta: antes disso, Espaço e setas são do Finder.
+            hotKeys.register(navigationKeys)
+            handler?(.modeKeyTapped(mode))
+        } else {
+            handler?(.keyPressed(code))
+        }
     }
 
     private func endDrag() {
         stopPolling()
+        hotKeys.unregisterAll()
         mouseDown = false
         guard dragging else { return }
         dragging = false

@@ -43,7 +43,6 @@ final class WheelController {
         panel.orderFrontRegardless()
         if interactive {
             // Aberta pelo atalho: recebe mouse e teclado sem tirar o app atual da frente.
-            dropView?.resetModifiers()
             panel.makeKey()
             panel.makeFirstResponder(dropView)
         }

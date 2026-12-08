@@ -29,7 +29,7 @@ targets:
         CFBundleName: Orange Circle
         CFBundleDisplayName: Orange Circle
         CFBundleIdentifier: org.orange-circle.OrangeCircle
-        CFBundleShortVersionString: "1.0.0"
+        CFBundleShortVersionString: "1.1.0"
         CFBundleVersion: "1"
         CFBundlePackageType: APPL
         LSMinimumSystemVersion: "14.0"

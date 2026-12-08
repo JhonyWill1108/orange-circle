@@ -88,7 +88,7 @@ struct WheelView: View {
             ForEach(WheelMode.allCases, id: \.self) { mode in
                 let active = mode == model.mode
                 HStack(spacing: 3) {
-                    Text(settings.modifier(for: mode).symbol).font(.system(size: 10, weight: .bold))
+                    Text(settings.key(for: mode).symbol).font(.system(size: 10, weight: .bold))
                     Text(mode.title).font(.system(size: 9, weight: .semibold))
                 }
                 .padding(.horizontal, 7).padding(.vertical, 3)
