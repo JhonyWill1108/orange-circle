@@ -15,7 +15,7 @@ enum Subtitles {
             let body = lines[(timeIndex + 1)...].joined(separator: "\n")
             cues.append(SubtitleCue(start: start, end: end, text: body))
         }
-        guard !cues.isEmpty else { throw ConversionError.readFailed("No valid subtitle cues were found") }
+        guard !cues.isEmpty else { throw ConversionError.readFailed("nenhuma legenda válida") }
         return cues
     }
 
@@ -60,7 +60,7 @@ struct SubtitleConverter: Converter {
 
     func convert(source: URL, target: FileFormat, outputDirectory: URL, progress: @escaping (Double) -> Void) async throws -> [URL] {
         let data = try Data(contentsOf: source)
-        guard let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) else { throw ConversionError.readFailed("The subtitle file is not valid UTF-8") }
+        guard let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) else { throw ConversionError.readFailed("a legenda não está em UTF-8") }
         let cues = try Subtitles.parse(text)
         let destination = OutputNaming.destination(for: source, in: outputDirectory, ext: target.ext)
         let output: String

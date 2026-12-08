@@ -15,6 +15,14 @@ enum ModifierKey: String, CaseIterable, Codable, Identifiable {
         case .option: return .maskAlternate
         }
     }
+    var eventFlag: NSEvent.ModifierFlags {
+        switch self {
+        case .shift: return .shift
+        case .command: return .command
+        case .control: return .control
+        case .option: return .option
+        }
+    }
     var symbol: String {
         switch self {
         case .shift: return "⇧"
@@ -42,6 +50,10 @@ final class AppSettings: ObservableObject {
     @Published var toolsModifier: ModifierKey { didSet { defaults.set(toolsModifier.rawValue, forKey: "toolsModifier") } }
     @Published var actionsModifier: ModifierKey { didSet { defaults.set(actionsModifier.rawValue, forKey: "actionsModifier") } }
     @Published var soundsEnabled: Bool { didSet { defaults.set(soundsEnabled, forKey: "soundsEnabled") } }
+    @Published var hapticsEnabled: Bool { didSet { defaults.set(hapticsEnabled, forKey: "hapticsEnabled") } }
+    @Published var finderHotKeyEnabled: Bool { didSet { defaults.set(finderHotKeyEnabled, forKey: "finderHotKeyEnabled") } }
+    /// Pausa só até o app fechar, para ninguém esquecer o app desligado.
+    @Published var isPaused = false
     @Published var outputLocation: OutputLocation { didSet { defaults.set(outputLocation.rawValue, forKey: "outputLocation") } }
     @Published var terminalApp: TerminalApp { didSet { defaults.set(terminalApp.rawValue, forKey: "terminalApp") } }
     @Published var ffmpegPath: String? { didSet { defaults.set(ffmpegPath, forKey: "ffmpegPath"); ToolLocator.invalidate() } }
@@ -62,6 +74,8 @@ final class AppSettings: ObservableObject {
         toolsModifier = ModifierKey(rawValue: defaults.string(forKey: "toolsModifier") ?? "") ?? .command
         actionsModifier = ModifierKey(rawValue: defaults.string(forKey: "actionsModifier") ?? "") ?? .control
         soundsEnabled = defaults.object(forKey: "soundsEnabled") as? Bool ?? true
+        hapticsEnabled = defaults.object(forKey: "hapticsEnabled") as? Bool ?? true
+        finderHotKeyEnabled = defaults.object(forKey: "finderHotKeyEnabled") as? Bool ?? true
         outputLocation = OutputLocation(rawValue: defaults.string(forKey: "outputLocation") ?? "") ?? .besideOriginal
         terminalApp = TerminalApp(rawValue: defaults.string(forKey: "terminalApp") ?? "") ?? .terminal
         ffmpegPath = defaults.string(forKey: "ffmpegPath")

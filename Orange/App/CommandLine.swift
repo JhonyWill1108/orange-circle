@@ -2,8 +2,8 @@ import Foundation
 import AppKit
 
 /// Headless mode used by the test script and handy for scripting:
-///   Orange.app/Contents/MacOS/Orange --convert <file> <ext> [outputDir]
-///   Orange.app/Contents/MacOS/Orange --tool <toolId> <file...> [--out dir]
+///   "Orange Circle.app/Contents/MacOS/OrangeCircle" --convert <file> <ext> [outputDir]
+///   "Orange Circle.app/Contents/MacOS/OrangeCircle" --tool <toolId> <file...> [--out dir]
 /// Prints the produced paths, one per line, and exits non-zero on failure.
 enum CommandLineMode {
     static func runIfRequested() -> Bool {

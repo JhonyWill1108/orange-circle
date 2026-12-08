@@ -119,7 +119,7 @@ enum FFmpeg {
         case "m4a": return ["-vn", "-c:a", "aac", "-b:a", "192k"]
         case "wav": return ["-vn", "-c:a", "pcm_s16le"]
         case "flac": return ["-vn", "-c:a", "flac"]
-        case "ogg": return ["-vn", "-c:a", await pick(["libvorbis", "vorbis"]), "-b:a", "192k"] + (await hasEncoder("libvorbis") ? [] : ["-strict", "experimental"])
+        case "ogg": return ["-vn", "-c:a", await pick(["libvorbis", "vorbis"]), "-b:a", "192k"] + (await hasEncoder("libvorbis") ? [] : ["-strict", "experimental", "-ac", "2"]) // o Vorbis interno do ffmpeg só aceita estéreo
         case "opus": return ["-vn", "-c:a", await pick(["libopus", "opus"]), "-b:a", "192k"] + (await hasEncoder("libopus") ? [] : ["-strict", "experimental"])
         case "aiff": return ["-vn", "-c:a", "pcm_s16be"]
         case "wma": return ["-vn", "-c:a", "wmav2", "-b:a", "192k"]
@@ -173,8 +173,20 @@ struct MediaConverter: Converter {
     }
 
     func convert(source: URL, target: FileFormat, outputDirectory: URL, progress: @escaping (Double) -> Void) async throws -> [URL] {
-        _ = try ToolLocator.require(.ffmpeg)
         let destination = OutputNaming.destination(for: source, in: outputDirectory, ext: target.ext)
+        // MOV ↔ MP4 com codecs compatíveis: rápido e sem perda. Se falhar, recomprime.
+        if await NativeMedia.canRewrap(source, to: target.ext),
+           (try? await NativeMedia.exportVideo(source, to: destination, rewrap: true, progress: progress)) != nil {
+            return [destination]
+        }
+        if ToolLocator.url(for: .ffmpeg) == nil {
+            if NativeMedia.audioOutputs.contains(target.ext) {
+                try await NativeMedia.convertAudio(source, to: destination)
+            } else {
+                try await NativeMedia.exportVideo(source, to: destination, rewrap: false, progress: progress)
+            }
+            return [destination]
+        }
         let info = await FFmpeg.info(of: source)
         let options: [String]
         if Self.audioOutputs.contains(target.ext) {

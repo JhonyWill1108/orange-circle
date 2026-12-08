@@ -21,7 +21,7 @@ enum PDFImages {
             ctx.scaleBy(x: scale, y: scale)
             page.draw(with: .mediaBox, to: ctx)
             guard let image = ctx.makeImage() else { continue }
-            let name = doc.pageCount == 1 ? baseName : "\(baseName) page \(i + 1)"
+            let name = doc.pageCount == 1 ? baseName : "\(baseName) página \(i + 1)"
             let url = OutputNaming.unique(in: directory, baseName: name, ext: ext)
             try ImageIOWriter.write(image, to: url, ext: ext, quality: quality)
             outputs.append(url)
@@ -41,8 +41,8 @@ struct PDFConverter: Converter {
     }
 
     func convert(source: URL, target: FileFormat, outputDirectory: URL, progress: @escaping (Double) -> Void) async throws -> [URL] {
-        guard let doc = PDFDocument(url: source) else { throw ConversionError.readFailed("The PDF cannot be read, is empty, or is password-protected") }
-        if doc.isLocked { throw ConversionError.readFailed("The PDF is password-protected") }
+        guard let doc = PDFDocument(url: source) else { throw ConversionError.readFailed("o PDF está vazio, danificado ou com senha") }
+        if doc.isLocked { throw ConversionError.readFailed("o PDF tem senha") }
         let base = source.deletingPathExtension().lastPathComponent
         switch target.ext {
         case "jpg", "png", "tiff", "heic":
@@ -59,7 +59,7 @@ struct PDFConverter: Converter {
             var outputs: [URL] = []
             for (i, png) in pngs.enumerated() {
                 let image = try await ImageLoader.cgImage(from: png)
-                let url = OutputNaming.unique(in: directory, baseName: pngs.count == 1 ? base : "\(base) page \(i + 1)", ext: "webp")
+                let url = OutputNaming.unique(in: directory, baseName: pngs.count == 1 ? base : "\(base) página \(i + 1)", ext: "webp")
                 try await ExternalImageEncoders.encodeWebP(image, to: url)
                 outputs.append(url)
             }
@@ -71,7 +71,7 @@ struct PDFConverter: Converter {
         default:
             let destination = OutputNaming.destination(for: source, in: outputDirectory, ext: target.ext)
             let attr = DocumentIO.pdfAttributedString(doc)
-            guard attr.length > 0 else { throw ConversionError.readFailed("This PDF has no extractable text (scanned pages need OCR)") }
+            guard attr.length > 0 else { throw ConversionError.readFailed("o PDF não tem texto para extrair (páginas escaneadas precisam de OCR)") }
             progress(0.5)
             try DocumentIO.write(attr, to: destination, ext: target.ext)
             return [destination]

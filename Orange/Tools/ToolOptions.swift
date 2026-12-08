@@ -1,19 +1,19 @@
 import SwiftUI
 
 enum CompressionMode: String, CaseIterable, Identifiable { case preset, targetSize, percentage; var id: String { rawValue }
-    var title: String { switch self { case .preset: return "Preset"; case .targetSize: return "Target size"; case .percentage: return "Reduce by %" } } }
+    var title: String { switch self { case .preset: return "Nível"; case .targetSize: return "Tamanho"; case .percentage: return "Reduzir %" } } }
 enum CompressionStrength: String, CaseIterable, Identifiable { case light, balanced, strong; var id: String { rawValue }
-    var title: String { rawValue.capitalized }
+    var title: String { switch self { case .light: return "Leve"; case .balanced: return "Equilibrada"; case .strong: return "Forte" } }
     var imageQuality: Double { switch self { case .light: return 0.8; case .balanced: return 0.6; case .strong: return 0.4 } }
     var crf: Int { switch self { case .light: return 24; case .balanced: return 28; case .strong: return 33 } }
     var audioBitrate: Int { switch self { case .light: return 160; case .balanced: return 128; case .strong: return 96 } } }
 enum AspectPreset: String, CaseIterable, Identifiable { case original, square, r4x3, r3x2, r16x9, r9x16, custom; var id: String { rawValue }
-    var title: String { switch self { case .original: return "Original"; case .square: return "1:1"; case .r4x3: return "4:3"; case .r3x2: return "3:2"; case .r16x9: return "16:9"; case .r9x16: return "9:16"; case .custom: return "Custom" } }
+    var title: String { switch self { case .original: return "Original"; case .square: return "1:1"; case .r4x3: return "4:3"; case .r3x2: return "3:2"; case .r16x9: return "16:9"; case .r9x16: return "9:16"; case .custom: return "Personalizada" } }
     var ratio: CGFloat? { switch self { case .original, .custom: return nil; case .square: return 1; case .r4x3: return 4/3; case .r3x2: return 3/2; case .r16x9: return 16/9; case .r9x16: return 9/16 } } }
-enum RedactionKind: String, CaseIterable, Identifiable { case faces, text, both; var id: String { rawValue }; var title: String { rawValue.capitalized } }
-enum RedactionStyle: String, CaseIterable, Identifiable { case solid, blur; var id: String { rawValue }; var title: String { rawValue.capitalized } }
+enum RedactionKind: String, CaseIterable, Identifiable { case faces, text, both; var id: String { rawValue }; var title: String { switch self { case .faces: return "Rostos"; case .text: return "Texto"; case .both: return "Ambos" } } }
+enum RedactionStyle: String, CaseIterable, Identifiable { case solid, blur; var id: String { rawValue }; var title: String { self == .solid ? "Sólido" : "Desfoque" } }
 enum SplitMode: String, CaseIterable, Identifiable { case separateFiles, everyPage; var id: String { rawValue } }
-enum ChannelLayout: String, CaseIterable, Identifiable { case mono, stereo; var id: String { rawValue }; var title: String { rawValue.capitalized } }
+enum ChannelLayout: String, CaseIterable, Identifiable { case mono, stereo; var id: String { rawValue }; var title: String { self == .mono ? "Mono" : "Estéreo" } }
 
 /// All adjustable settings for every tool, edited in `ToolOptionsView`.
 final class ToolOptions: ObservableObject {

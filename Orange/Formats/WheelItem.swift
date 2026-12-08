@@ -4,9 +4,9 @@ enum WheelMode: String, CaseIterable {
     case convert, tools, actions
     var title: String {
         switch self {
-        case .convert: return "Convert formats"
-        case .tools: return "File tools"
-        case .actions: return "File actions"
+        case .convert: return "Converter"
+        case .tools: return "Ferramentas"
+        case .actions: return "Ações"
         }
     }
 }
@@ -43,9 +43,9 @@ struct WheelItem: Identifiable, Hashable {
     /// Text shown in the wheel's center label while the petal is selected.
     var caption: String {
         switch kind {
-        case .format(let f): return f.ext.isEmpty ? "Extract archive" : "Convert to \(f.name)"
-        case .tool(let t): return t.name.capitalized
-        case .action(let a): return a.name.capitalized
+        case .format(let f): return f.ext.isEmpty ? "Extrair arquivos" : "Converter para \(f.name)"
+        case .tool(let t): return t.name.asTitle
+        case .action(let a): return a.name.asTitle
         }
     }
 }

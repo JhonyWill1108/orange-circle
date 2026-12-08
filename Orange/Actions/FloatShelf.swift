@@ -26,7 +26,7 @@ final class FloatShelfController: NSWindowController {
 
     private init() {
         let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 300, height: 360), styleMask: [.titled, .closable, .resizable, .utilityWindow, .nonactivatingPanel], backing: .buffered, defer: false)
-        panel.title = "Float"
+        panel.title = "Bandeja"
         panel.level = .floating
         panel.isReleasedWhenClosed = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
@@ -58,7 +58,7 @@ struct FloatShelfView: View {
             if model.items.isEmpty {
                 VStack(spacing: 8) {
                     Image(systemName: "pin").font(.largeTitle).foregroundStyle(.secondary)
-                    Text("Drop files here, or tap Control while dragging and choose Float.").font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    Text("Solte arquivos aqui ou escolha Fixar na roda de ações.").font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 }.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 List(selection: $model.selection) {
@@ -72,9 +72,9 @@ struct FloatShelfView: View {
                         }
                         .onDrag { NSItemProvider(contentsOf: item.url) ?? NSItemProvider() }
                         .contextMenu {
-                            Button("Reveal in Finder") { NSWorkspace.shared.activateFileViewerSelecting([item.url]) }
-                            Button("Open") { NSWorkspace.shared.open(item.url) }
-                            Button("Remove") { model.remove([item.id]) }
+                            Button("Mostrar no Finder") { NSWorkspace.shared.activateFileViewerSelecting([item.url]) }
+                            Button("Abrir") { NSWorkspace.shared.open(item.url) }
+                            Button("Remover") { model.remove([item.id]) }
                         }
                         .tag(item.id)
                     }
@@ -83,9 +83,9 @@ struct FloatShelfView: View {
             }
             Divider()
             HStack {
-                Text("\(model.items.count) item\(model.items.count == 1 ? "" : "s")").font(.caption).foregroundStyle(.secondary)
+                Text("\(model.items.count) \(model.items.count == 1 ? "item" : "itens")").font(.caption).foregroundStyle(.secondary)
                 Spacer()
-                Button("Clear") { model.items.removeAll() }.disabled(model.items.isEmpty)
+                Button("Limpar") { model.items.removeAll() }.disabled(model.items.isEmpty)
             }.padding(8)
         }
         .onDrop(of: [UTType.fileURL], isTargeted: nil) { providers in
@@ -99,5 +99,8 @@ struct FloatShelfView: View {
             return true
         }
         .frame(minWidth: 240, minHeight: 200)
+        .scrollContentBackground(.hidden)
+        .background(Brand.background)
+        .tint(Brand.teal)
     }
 }

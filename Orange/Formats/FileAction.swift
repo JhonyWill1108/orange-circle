@@ -2,21 +2,21 @@ import Foundation
 
 /// File actions (Control wheel). Work with any file, folder or mixed selection.
 enum FileAction: String, CaseIterable, Identifiable {
-    case airdrop, float, copy, move, copyPath, terminal
+    case blip, float, copy, move, copyPath, terminal
     var id: String { rawValue }
     var name: String {
         switch self {
-        case .airdrop: return "AIRDROP"
-        case .float: return "FLOAT"
-        case .copy: return "COPY"
-        case .move: return "MOVE"
-        case .copyPath: return "COPY PATH"
+        case .blip: return "BLIP"
+        case .float: return "FIXAR"
+        case .copy: return "COPIAR"
+        case .move: return "MOVER"
+        case .copyPath: return "CAMINHO"
         case .terminal: return "TERMINAL"
         }
     }
     var symbol: String {
         switch self {
-        case .airdrop: return "airplayaudio"
+        case .blip: return "paperplane"
         case .float: return "pin"
         case .copy: return "doc.on.doc"
         case .move: return "folder"
@@ -26,12 +26,12 @@ enum FileAction: String, CaseIterable, Identifiable {
     }
     var summary: String {
         switch self {
-        case .airdrop: return "Share through the macOS recipient picker."
-        case .float: return "Keep files in a floating shelf you can drag from later."
-        case .copy: return "Copy files to the clipboard, ready to paste in Finder."
-        case .move: return "Choose a destination folder and move the originals there."
-        case .copyPath: return "Copy full paths as text, one per line."
-        case .terminal: return "Open the folder in Terminal or iTerm2."
+        case .blip: return "Enviar pelo Blip."
+        case .float: return "Guardar numa bandeja flutuante para arrastar depois."
+        case .copy: return "Copiar os arquivos para colar no Finder."
+        case .move: return "Escolher uma pasta e mover os originais."
+        case .copyPath: return "Copiar os caminhos completos como texto."
+        case .terminal: return "Abrir a pasta no Terminal ou iTerm2."
         }
     }
 }

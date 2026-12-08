@@ -2,7 +2,8 @@
 # Generates small sample files used by scripts/smoke-test.sh.
 # Media fixtures need any ffmpeg (set ORANGE_FFMPEG to pick one); no lavfi required.
 set -e
-cd "$(dirname "$0")/../fixtures"
+cd "$(dirname "$0")/.."
+mkdir -p fixtures && cd fixtures
 swift - <<'SWIFT'
 import AppKit
 func frame(_ t: CGFloat) -> NSImage {
@@ -35,6 +36,9 @@ printf 'Plain text document.\nSecond line.\n' > sample.txt
 FFMPEG=${ORANGE_FFMPEG:-$(command -v ffmpeg)}
 if [ -n "$FFMPEG" ] && "$FFMPEG" -version >/dev/null 2>&1; then
   "$FFMPEG" -y -hide_banner -loglevel error -framerate 15 -i frames/f%03d.png -i sample.wav -c:v mpeg4 -q:v 3 -pix_fmt yuv420p -c:a aac -shortest sample.mp4
+  "$FFMPEG" -y -hide_banner -loglevel error -i sample.mp4 -c:v h264_videotoolbox -b:v 2M -pix_fmt yuv420p -c:a copy h264.mp4
+  "$FFMPEG" -y -hide_banner -loglevel error -i h264.mp4 -c copy h264.mov
+  "$FFMPEG" -y -hide_banner -loglevel error -i sample.wav -c:a aac sample.m4a
 else
   echo "no working ffmpeg: skipping sample.mp4"
 fi

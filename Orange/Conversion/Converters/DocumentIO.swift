@@ -69,7 +69,7 @@ enum DocumentIO {
 
     private static func readPages(_ url: URL) throws -> NSAttributedString {
         guard let preview = pagesPreviewPDF(url), let doc = PDFDocument(url: preview) else {
-            throw ConversionError.unsupported("Pages documents without a QuickLook preview (save the document in Pages with preview enabled)")
+            throw ConversionError.unsupported("documento do Pages sem prévia (salve no Pages com a prévia ativada)")
         }
         return pdfAttributedString(doc)
     }

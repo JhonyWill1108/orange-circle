@@ -16,19 +16,71 @@ final class WheelPanel: NSPanel {
         ignoresMouseEvents = false
         animationBehavior = .utilityWindow
     }
-    override var canBecomeKey: Bool { false }
+    /// Verdadeiro quando a roda foi aberta sem arrastar (atalho ou menu).
+    var interactive = false
+    var onResignKey: (() -> Void)?
+
+    override func resignKey() {
+        super.resignKey()
+        if interactive { onResignKey?() }
+    }
+    override var canBecomeKey: Bool { interactive }
     override var canBecomeMain: Bool { false }
 }
 
 /// NSView that is registered for file drags and forwards hover/drop to the controller.
 final class WheelDropView: NSView {
     weak var controller: WheelController?
+    var interactive = false
+    private var previousFlags: NSEvent.ModifierFlags = []
+    /// Faixa de baixo, onde ficam os botões de modo.
+    private let chipsHeight: CGFloat = 26
 
     override init(frame: NSRect) {
         super.init(frame: frame)
         registerForDraggedTypes([.fileURL])
     }
     required init?(coder: NSCoder) { fatalError() }
+
+    // MARK: Uso sem arrastar
+
+    override var acceptsFirstResponder: Bool { interactive }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        guard interactive else { return super.hitTest(point) }
+        let local = convert(point, from: superview)
+        guard bounds.contains(local) else { return nil }
+        return local.y < chipsHeight ? super.hitTest(point) : self
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+    }
+
+    private func offset(for event: NSEvent) -> CGPoint {
+        let p = convert(event.locationInWindow, from: nil)
+        return CGPoint(x: p.x - bounds.midX, y: p.y - bounds.midY)
+    }
+
+    override func mouseMoved(with event: NSEvent) { if interactive { controller?.hover(offset: offset(for: event)) } }
+    override func mouseExited(with event: NSEvent) { if interactive { controller?.hover(offset: nil) } }
+    override func mouseDown(with event: NSEvent) { if interactive { controller?.click(offset: offset(for: event)) } }
+    override func keyDown(with event: NSEvent) { controller?.handleKey(Int(event.keyCode)) }
+
+    /// Ignora as teclas do próprio atalho (⌥⌘C) que ainda estão pressionadas.
+    func resetModifiers() { previousFlags = NSEvent.modifierFlags }
+
+    override func flagsChanged(with event: NSEvent) {
+        let flags = event.modifierFlags
+        for key in ModifierKey.allCases where flags.contains(key.eventFlag) && !previousFlags.contains(key.eventFlag) {
+            if let mode = AppSettings.shared.mode(for: key) { controller?.switchMode(mode) }
+        }
+        previousFlags = flags
+    }
+
+    // MARK: Arrastar e soltar
 
     private func offset(for sender: NSDraggingInfo) -> CGPoint {
         let p = convert(sender.draggingLocation, from: nil)

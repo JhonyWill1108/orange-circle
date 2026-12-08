@@ -1,6 +1,12 @@
 import AppKit
 import SwiftUI
 
+/// Teclas numéricas (fileira de cima e teclado numérico) → posição na roda.
+enum WheelKeys {
+    static let digits: [Int: Int] = [18: 0, 19: 1, 20: 2, 21: 3, 23: 4, 22: 5, 26: 6, 28: 7, 25: 8,
+                                     83: 0, 84: 1, 85: 2, 86: 3, 87: 4, 88: 5, 89: 6, 91: 7, 92: 8]
+}
+
 /// Owns the wheel panel and ties the drag monitor, the model and the engines together.
 @MainActor
 final class WheelController {
@@ -15,9 +21,9 @@ final class WheelController {
     private var innerRadius: CGFloat { max(48, outerRadius * 0.36) }
     private var panelSize: CGFloat { outerRadius * 2 + 60 }
 
-    var isVisible: Bool { panel?.isVisible ?? false }
+    var isVisible: Bool { model.isVisible }
 
-    func present(files: [URL], mode: WheelMode, at location: NSPoint) {
+    func present(files: [URL], mode: WheelMode, at location: NSPoint, interactive: Bool = false) {
         pendingHide?.cancel()
         dropHandled = false
         model.load(files: files, mode: mode)
@@ -32,7 +38,15 @@ final class WheelController {
         }
         panel.setFrame(NSRect(x: origin.x, y: origin.y, width: size, height: size), display: true)
         panel.alphaValue = 0
+        panel.interactive = interactive
+        dropView?.interactive = interactive
         panel.orderFrontRegardless()
+        if interactive {
+            // Aberta pelo atalho: recebe mouse e teclado sem tirar o app atual da frente.
+            dropView?.resetModifiers()
+            panel.makeKey()
+            panel.makeFirstResponder(dropView)
+        }
         NSAnimationContext.runAnimationGroup { ctx in
             ctx.duration = 0.15
             panel.animator().alphaValue = 1
@@ -46,12 +60,15 @@ final class WheelController {
 
     func hide() {
         pendingHide?.cancel()
-        guard let panel, panel.isVisible else { return }
+        guard let panel, model.isVisible else { return }
         model.isVisible = false
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = 0.12
             panel.animator().alphaValue = 0
-        }, completionHandler: { panel.orderOut(nil) })
+        }, completionHandler: { [weak self] in
+            // A roda pode ter sido reaberta durante a animação.
+            if self?.model.isVisible != true { panel.orderOut(nil) }
+        })
     }
 
     /// Called when the mouse button is released. If the drop landed on the wheel,
@@ -74,8 +91,18 @@ final class WheelController {
         case 124, 125: model.step(1)                // Right / Down
         case 36, 76, 49:                            // Return / Enter / Space
             if let item = model.selectedItem { perform(item, on: model.files) }
-        default: break
+        default:
+            if let index = WheelKeys.digits[code], model.items.indices.contains(index) {
+                model.setSelection(index)
+                perform(model.items[index], on: model.files)
+            }
         }
+    }
+
+    /// Clique na roda aberta pelo atalho. Fora das pétalas, fecha.
+    func click(offset: CGPoint) {
+        hover(offset: offset)
+        if let item = model.selectedItem { perform(item, on: model.files) } else { hide() }
     }
 
     func hover(offset: CGPoint?) {
@@ -108,6 +135,7 @@ final class WheelController {
         let panel = WheelPanel(size: panelSize)
         let drop = WheelDropView(frame: NSRect(x: 0, y: 0, width: panelSize, height: panelSize))
         drop.controller = self
+        panel.onResignKey = { [weak self] in self?.hide() }
         let hosting = NSHostingView(rootView: WheelView(model: model, outerRadius: outerRadius, innerRadius: innerRadius))
         hosting.frame = drop.bounds
         hosting.autoresizingMask = [.width, .height]

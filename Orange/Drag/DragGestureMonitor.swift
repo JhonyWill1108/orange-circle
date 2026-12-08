@@ -27,7 +27,7 @@ final class DragGestureMonitor {
     private var dragging = false
     private var previousFlags: CGEventFlags = []
     private var previousKeys: Set<Int> = []
-    private let watchedKeys = [kVK_Return, kVK_ANSI_KeypadEnter, kVK_Escape, kVK_LeftArrow, kVK_RightArrow, kVK_UpArrow, kVK_DownArrow, kVK_Space]
+    private let watchedKeys = [kVK_Return, kVK_ANSI_KeypadEnter, kVK_Escape, kVK_LeftArrow, kVK_RightArrow, kVK_UpArrow, kVK_DownArrow, kVK_Space] + WheelKeys.digits.keys
 
     func start() {
         let mask: NSEvent.EventTypeMask = [.leftMouseDown, .leftMouseDragged, .leftMouseUp]
@@ -44,6 +44,8 @@ final class DragGestureMonitor {
         monitors.forEach { NSEvent.removeMonitor($0) }
         monitors.removeAll()
         stopPolling()
+        mouseDown = false
+        dragging = false
     }
 
     private func handle(_ event: NSEvent) {

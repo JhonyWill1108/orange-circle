@@ -5,9 +5,9 @@ enum OutputLocation: String, CaseIterable, Codable {
     case besideOriginal, downloads, ask
     var title: String {
         switch self {
-        case .besideOriginal: return "Beside the original"
-        case .downloads: return "Downloads folder"
-        case .ask: return "Ask every time"
+        case .besideOriginal: return "Ao lado do original"
+        case .downloads: return "Pasta Downloads"
+        case .ask: return "Perguntar sempre"
         }
     }
 }
@@ -24,8 +24,8 @@ enum OutputNaming {
             panel.canChooseDirectories = true
             panel.canChooseFiles = false
             panel.canCreateDirectories = true
-            panel.prompt = "Save Here"
-            panel.message = "Choose where Orange should save the results."
+            panel.prompt = "Salvar aqui"
+            panel.message = "Escolha onde salvar os resultados."
             NSApp.activate(ignoringOtherApps: true)
             return panel.runModal() == .OK ? panel.url : nil
         }

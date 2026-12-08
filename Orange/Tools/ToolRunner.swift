@@ -61,8 +61,8 @@ enum ToolRunner {
         var targetBytes: Int? = nil
         if o.compressionMode == .targetSize { targetBytes = o.targetSizeKB * 1024 }
         if o.compressionMode == .percentage { targetBytes = sourceSize * (100 - o.reductionPercent) / 100 }
-        if let targetBytes, targetBytes < 1024 { throw ConversionError.invalidOptions("Enter a target size of at least 1 KB.") }
-        if let targetBytes, targetBytes >= sourceSize, sourceSize > 0 { throw ConversionError.invalidOptions("Target size cannot exceed the original file size.") }
+        if let targetBytes, targetBytes < 1024 { throw ConversionError.invalidOptions("Use um tamanho de pelo menos 1 KB.") }
+        if let targetBytes, targetBytes >= sourceSize, sourceSize > 0 { throw ConversionError.invalidOptions("O tamanho final precisa ser menor que o original.") }
 
         switch category {
         case .image:
@@ -72,7 +72,7 @@ enum ToolRunner {
             if ext == "jpeg" { ext = "jpg" }
             let lossy = ["jpg", "heic", "webp", "avif"].contains(ext)
             if !lossy && targetBytes != nil { ext = "jpg" } // PNG/TIFF/BMP cannot hit a byte target losslessly.
-            let out = destination(source, dir, suffix: "compressed", ext: ext)
+            let out = destination(source, dir, suffix: "comprimido", ext: ext)
             if let targetBytes {
                 var low = 0.05, high = 0.95, best: Data? = nil
                 for _ in 0..<8 {
@@ -80,7 +80,7 @@ enum ToolRunner {
                     let data = try encode(image, ext: ext, quality: q)
                     if data.count <= targetBytes { best = data; low = q } else { high = q }
                 }
-                guard let best else { throw ConversionError.invalidOptions("The encoder could not meet this target. Try a larger size or a smaller dimension.") }
+                guard let best else { throw ConversionError.invalidOptions("Não deu para chegar a esse tamanho. Tente um tamanho maior ou menos pixels.") }
                 try best.write(to: out)
             } else if ext == "png" {
                 try ImageIOWriter.write(image, to: out, ext: "png", quality: nil)
@@ -93,7 +93,7 @@ enum ToolRunner {
             return [out]
         case .pdf:
             guard let doc = PDFDocument(url: source) else { throw ConversionError.readFailed("PDF") }
-            let out = destination(source, dir, suffix: "compressed", ext: "pdf")
+            let out = destination(source, dir, suffix: "comprimido", ext: "pdf")
             let filterURL = URL(fileURLWithPath: "/System/Library/Filters/Reduce File Size.qfilter")
             var written = false
             if let filter = QuartzFilter(url: filterURL) {
@@ -113,14 +113,14 @@ enum ToolRunner {
         case .video:
             let info = await FFmpeg.info(of: source)
             let ext = ["mp4", "mov", "mkv", "webm"].contains(source.pathExtension.lowercased()) ? source.pathExtension.lowercased() : "mp4"
-            let out = destination(source, dir, suffix: "compressed", ext: ext)
+            let out = destination(source, dir, suffix: "comprimido", ext: ext)
             var opts: [String]
             let h264 = await FFmpeg.pick(["libx264", "h264_videotoolbox"])
             if let targetBytes, info.duration > 0 {
                 let audioKbps = 96
                 let totalKbps = Double(targetBytes) * 8 / info.duration / 1000
                 let videoKbps = Int(totalKbps - Double(audioKbps) - totalKbps * 0.03)
-                guard videoKbps > 50 else { throw ConversionError.invalidOptions("The target is too small for this duration. Choose a larger size.") }
+                guard videoKbps > 50 else { throw ConversionError.invalidOptions("O tamanho é pequeno demais para essa duração. Escolha um maior.") }
                 opts = ["-c:v", h264, "-b:v", "\(videoKbps)k", "-maxrate", "\(videoKbps)k", "-bufsize", "\(videoKbps * 2)k", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "\(audioKbps)k"]
             } else {
                 opts = ["-c:v", h264, "-pix_fmt", "yuv420p"]
@@ -134,7 +134,7 @@ enum ToolRunner {
         case .audio:
             let info = await FFmpeg.info(of: source)
             let ext = ["mp3", "m4a", "ogg", "opus"].contains(source.pathExtension.lowercased()) ? source.pathExtension.lowercased() : "m4a"
-            let out = destination(source, dir, suffix: "compressed", ext: ext)
+            let out = destination(source, dir, suffix: "comprimido", ext: ext)
             var kbps = o.strength.audioBitrate
             if let targetBytes, info.duration > 0 { kbps = max(32, Int(Double(targetBytes) * 8 / info.duration / 1000 * 0.97)) }
             var opts = await FFmpeg.audioOptions(for: ext)
@@ -228,8 +228,8 @@ enum ToolRunner {
         let color = CIFilter.colorControls(); color.inputImage = ci; color.brightness = Float(o.brightness); color.contrast = Float(o.contrast); color.saturation = Float(o.saturation)
         ci = color.outputImage ?? ci
         if o.sharpness > 0 { let f = CIFilter.sharpenLuminance(); f.inputImage = ci; f.sharpness = Float(o.sharpness); ci = f.outputImage ?? ci }
-        guard let rendered = CIContext().createCGImage(ci, from: CGRect(x: 0, y: 0, width: image.width, height: image.height)) else { throw ConversionError.writeFailed("Could not render the photo adjustments") }
-        let out = destination(source, dir, suffix: "edited", ext: outputExt(source))
+        guard let rendered = CIContext().createCGImage(ci, from: CGRect(x: 0, y: 0, width: image.width, height: image.height)) else { throw ConversionError.writeFailed("os ajustes da foto falharam") }
+        let out = destination(source, dir, suffix: "ajustado", ext: outputExt(source))
         try write(rendered, to: out)
         return [out]
     }
@@ -241,7 +241,7 @@ enum ToolRunner {
         if let ratio = o.aspect.ratio {
             if canvasW / canvasH < ratio { canvasW = canvasH * ratio } else { canvasH = canvasW / ratio }
         }
-        guard canvasW * canvasH < 100_000_000 else { throw ConversionError.invalidOptions("This frame would be too large. Use less padding or a closer output ratio.") }
+        guard canvasW * canvasH < 100_000_000 else { throw ConversionError.invalidOptions("A imagem ficaria grande demais. Use menos margem ou outra proporção.") }
         guard let ctx = CGContext(data: nil, width: Int(canvasW), height: Int(canvasH), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { throw ConversionError.writeFailed("canvas") }
         ctx.setFillColor(o.backgroundColor)
         ctx.fill(CGRect(x: 0, y: 0, width: canvasW, height: canvasH))
@@ -252,7 +252,7 @@ enum ToolRunner {
         ctx.draw(image, in: rect)
         ctx.restoreGState()
         guard let result = ctx.makeImage() else { throw ConversionError.writeFailed("background") }
-        let out = destination(source, dir, suffix: "framed", ext: "png")
+        let out = destination(source, dir, suffix: "com fundo", ext: "png")
         try ImageIOWriter.write(result, to: out, ext: "png", quality: nil)
         return [out]
     }
@@ -263,7 +263,7 @@ enum ToolRunner {
             let info = await FFmpeg.info(of: source)
             let rect = cropRect(width: info.width, height: info.height, o)
             let ext = source.pathExtension.lowercased()
-            let out = destination(source, dir, suffix: "cropped", ext: ext)
+            let out = destination(source, dir, suffix: "recortado", ext: ext)
             var opts = await ffmpegVideoBase(ext)
             if let i = opts.firstIndex(of: "-vf") { opts.remove(at: i); opts.remove(at: i) }
             opts += ["-vf", "crop=\(Int(rect.width)/2*2):\(Int(rect.height)/2*2):\(Int(rect.minX)):\(Int(rect.minY))"]
@@ -272,8 +272,8 @@ enum ToolRunner {
         }
         let image = try await ImageLoader.cgImage(from: source)
         let rect = cropRect(width: image.width, height: image.height, o)
-        guard rect.width >= 1, rect.height >= 1, let cropped = image.cropping(to: rect) else { throw ConversionError.invalidOptions("Keep the crop inside the image.") }
-        let out = destination(source, dir, suffix: "cropped", ext: outputExt(source))
+        guard rect.width >= 1, rect.height >= 1, let cropped = image.cropping(to: rect) else { throw ConversionError.invalidOptions("Mantenha o recorte dentro da imagem.") }
+        let out = destination(source, dir, suffix: "recortado", ext: outputExt(source))
         try write(cropped, to: out)
         return [out]
     }
@@ -305,7 +305,7 @@ enum ToolRunner {
                 boxes.append(rect)
             }
         }
-        guard !boxes.isEmpty else { throw ConversionError.invalidOptions("No \(o.redactionKind == .faces ? "faces" : (o.redactionKind == .text ? "text" : "faces or text")) were detected in this photo.") }
+        guard !boxes.isEmpty else { throw ConversionError.invalidOptions("Não encontrei \(o.redactionKind == .faces ? "rostos" : (o.redactionKind == .text ? "texto" : "rostos nem texto")) nesta foto.") }
         guard let ctx = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { throw ConversionError.writeFailed("canvas") }
         ctx.draw(image, in: CGRect(origin: .zero, size: size))
         if o.redactionStyle == .solid {
@@ -322,7 +322,7 @@ enum ToolRunner {
             }
         }
         guard let result = ctx.makeImage() else { throw ConversionError.writeFailed("redacted photo") }
-        let out = destination(source, dir, suffix: "redacted", ext: outputExt(source))
+        let out = destination(source, dir, suffix: "oculto", ext: outputExt(source))
         try write(result, to: out)
         return [out]
     }
@@ -334,7 +334,7 @@ enum ToolRunner {
             guard let page = PDFPage(image: NSImage(cgImage: image, size: NSSize(width: image.width, height: image.height))) else { continue }
             doc.insert(page, at: i)
         }
-        let out = OutputNaming.unique(in: dir, baseName: files[0].deletingPathExtension().lastPathComponent + " combined", ext: "pdf")
+        let out = OutputNaming.unique(in: dir, baseName: files[0].deletingPathExtension().lastPathComponent + " combinado", ext: "pdf")
         guard doc.write(to: out) else { throw ConversionError.writeFailed("PDF") }
         return out
     }
@@ -347,7 +347,7 @@ enum ToolRunner {
         let cell = 800.0, spacing = o.spacing
         let width = Double(columns) * cell + Double(columns + 1) * spacing
         let height = Double(rows) * cell + Double(rows + 1) * spacing
-        guard let ctx = CGContext(data: nil, width: Int(width), height: Int(height), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { throw ConversionError.writeFailed("Could not create the collage canvas") }
+        guard let ctx = CGContext(data: nil, width: Int(width), height: Int(height), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { throw ConversionError.writeFailed("a colagem não foi criada") }
         ctx.setFillColor(o.collageBackground)
         ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
         for (i, image) in images.enumerated() {
@@ -362,8 +362,8 @@ enum ToolRunner {
             ctx.draw(image, in: rect)
             ctx.restoreGState()
         }
-        guard let result = ctx.makeImage() else { throw ConversionError.writeFailed("Could not render the collage") }
-        let out = OutputNaming.unique(in: dir, baseName: files[0].deletingPathExtension().lastPathComponent + " collage", ext: "png")
+        guard let result = ctx.makeImage() else { throw ConversionError.writeFailed("a colagem não foi criada") }
+        let out = OutputNaming.unique(in: dir, baseName: files[0].deletingPathExtension().lastPathComponent + " colagem", ext: "png")
         try ImageIOWriter.write(result, to: out, ext: "png", quality: nil)
         return out
     }
@@ -372,7 +372,7 @@ enum ToolRunner {
         if FormatCatalog.category(of: source) == .pdf {
             guard let doc = PDFDocument(url: source) else { throw ConversionError.readFailed("PDF") }
             for i in 0..<doc.pageCount { doc.page(at: i)?.rotation += o.rotation }
-            let out = destination(source, dir, suffix: "rotated", ext: "pdf")
+            let out = destination(source, dir, suffix: "girado", ext: "pdf")
             guard doc.write(to: out) else { throw ConversionError.writeFailed("PDF") }
             return [out]
         }
@@ -385,7 +385,7 @@ enum ToolRunner {
         ctx.rotate(by: -CGFloat(turns) * .pi / 2)
         ctx.draw(image, in: CGRect(x: -CGFloat(image.width) / 2, y: -CGFloat(image.height) / 2, width: CGFloat(image.width), height: CGFloat(image.height)))
         guard let result = ctx.makeImage() else { throw ConversionError.writeFailed("rotate") }
-        let out = destination(source, dir, suffix: "rotated", ext: outputExt(source))
+        let out = destination(source, dir, suffix: "girado", ext: outputExt(source))
         try write(result, to: out)
         return [out]
     }
@@ -406,9 +406,9 @@ enum ToolRunner {
     static func trim(_ source: URL, _ o: ToolOptionsSnapshot, _ dir: URL, _ progress: @escaping (Double) -> Void) async throws -> [URL] {
         let info = await FFmpeg.info(of: source)
         let end = o.endTime > 0 ? o.endTime : info.duration
-        guard o.startTime >= 0, end > o.startTime, end <= info.duration + 0.5 else { throw ConversionError.invalidOptions("Set a start and end within the file.") }
+        guard o.startTime >= 0, end > o.startTime, end <= info.duration + 0.5 else { throw ConversionError.invalidOptions("Escolha início e fim dentro do arquivo.") }
         let ext = source.pathExtension.lowercased()
-        let out = destination(source, dir, suffix: "trimmed", ext: ext)
+        let out = destination(source, dir, suffix: "aparado", ext: ext)
         let opts = ["-ss", "\(o.startTime)", "-to", "\(end)"] + (info.hasVideo ? await ffmpegVideoBase(ext) : await FFmpeg.audioOptions(for: ext))
         try await FFmpeg.run(inputs: [source], options: opts, output: out, duration: end - o.startTime, progress: progress)
         return [out]
@@ -418,13 +418,13 @@ enum ToolRunner {
         if FormatCatalog.category(of: source) == .pdf {
             guard let doc = PDFDocument(url: source) else { throw ConversionError.readFailed("PDF") }
             let ranges = o.pageRanges.isEmpty ? (1...max(doc.pageCount, 1)).map { ($0, $0) } : parseRanges(o.pageRanges, max: doc.pageCount)
-            guard !ranges.isEmpty else { throw ConversionError.invalidOptions("Enter page ranges like 1-3, 5, 8-10.") }
+            guard !ranges.isEmpty else { throw ConversionError.invalidOptions("Escreva as páginas assim: 1-3, 5, 8-10.") }
             var outputs: [URL] = []
             let base = source.deletingPathExtension().lastPathComponent
             for (a, b) in ranges {
                 let part = PDFDocument()
                 for p in a...b { if let page = doc.page(at: p - 1)?.copy() as? PDFPage { part.insert(page, at: part.pageCount) } }
-                let out = OutputNaming.unique(in: dir, baseName: a == b ? "\(base) page \(a)" : "\(base) pages \(a)-\(b)", ext: "pdf")
+                let out = OutputNaming.unique(in: dir, baseName: a == b ? "\(base) página \(a)" : "\(base) páginas \(a)-\(b)", ext: "pdf")
                 guard part.write(to: out) else { throw ConversionError.writeFailed("PDF") }
                 outputs.append(out)
             }
@@ -432,13 +432,13 @@ enum ToolRunner {
         }
         let info = await FFmpeg.info(of: source)
         let points = o.splitPoints.split(whereSeparator: { $0 == "," || $0 == " " || $0 == ";" }).compactMap { parseTime(String($0)) }.sorted()
-        guard !points.isEmpty, points.allSatisfy({ $0 > 0.05 && $0 < info.duration - 0.05 }) else { throw ConversionError.invalidOptions("Add split points inside the file, at least 0.05 seconds from either end.") }
+        guard !points.isEmpty, points.allSatisfy({ $0 > 0.05 && $0 < info.duration - 0.05 }) else { throw ConversionError.invalidOptions("Use pontos de corte dentro do arquivo, longe do início e do fim.") }
         let bounds = [0.0] + points + [info.duration]
         let ext = source.pathExtension.lowercased()
         let codec = info.hasVideo ? await ffmpegVideoBase(ext) : await FFmpeg.audioOptions(for: ext)
         var outputs: [URL] = []
         for i in 0..<(bounds.count - 1) {
-            let out = destination(source, dir, suffix: "part \(i + 1)", ext: ext)
+            let out = destination(source, dir, suffix: "parte \(i + 1)", ext: ext)
             try await FFmpeg.run(inputs: [source], options: ["-ss", "\(bounds[i])", "-to", "\(bounds[i + 1])"] + codec, output: out, duration: bounds[i + 1] - bounds[i]) { p in progress((Double(i) + p) / Double(bounds.count - 1)) }
             outputs.append(out)
         }
@@ -448,7 +448,7 @@ enum ToolRunner {
     static func merge(_ files: [URL], _ o: ToolOptionsSnapshot, _ dir: URL, _ progress: @escaping (Double) -> Void) async throws -> URL {
         let sorted = o.mergeSorted ? files.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending } : files
         let category = FormatCatalog.category(of: sorted[0])
-        let base = sorted[0].deletingPathExtension().lastPathComponent + " merged"
+        let base = sorted[0].deletingPathExtension().lastPathComponent + " junto"
         if category == .pdf {
             let doc = PDFDocument()
             for file in sorted {
@@ -468,7 +468,7 @@ enum ToolRunner {
         let total = infos.reduce(0) { $0 + $1.duration }
         let n = sorted.count
         if category == .video {
-            guard infos.allSatisfy(\.hasVideo) else { throw ConversionError.invalidOptions("Every selected file must contain a video track.") }
+            guard infos.allSatisfy(\.hasVideo) else { throw ConversionError.invalidOptions("Todos os arquivos precisam ter vídeo.") }
             let w = infos[0].width / 2 * 2, h = infos[0].height / 2 * 2
             let allAudio = infos.allSatisfy(\.hasAudio)
             var filter = ""
@@ -496,13 +496,13 @@ enum ToolRunner {
     }
 
     static func captureFrame(_ source: URL, _ o: ToolOptionsSnapshot, _ dir: URL) async throws -> [URL] {
-        let out = destination(source, dir, suffix: "frame", ext: "png")
+        let out = destination(source, dir, suffix: "quadro", ext: "png")
         try await FFmpeg.run(inputs: [source], options: ["-ss", "\(o.snapshotTime)", "-frames:v", "1"], output: out, duration: nil) { _ in }
         return [out]
     }
 
     static func speed(_ source: URL, _ o: ToolOptionsSnapshot, _ dir: URL, _ progress: @escaping (Double) -> Void) async throws -> [URL] {
-        guard o.speed >= 0.25, o.speed <= 8 else { throw ConversionError.invalidOptions("Choose a speed between 0.25x and 8x.") }
+        guard o.speed >= 0.25, o.speed <= 8 else { throw ConversionError.invalidOptions("Escolha uma velocidade entre 0,25x e 8x.") }
         let info = await FFmpeg.info(of: source)
         let ext = source.pathExtension.lowercased()
         let out = destination(source, dir, suffix: "\(o.speed)x", ext: ext)
@@ -525,7 +525,7 @@ enum ToolRunner {
 
     static func normalize(_ source: URL, _ o: ToolOptionsSnapshot, _ dir: URL, _ progress: @escaping (Double) -> Void) async throws -> [URL] {
         let ext = source.pathExtension.lowercased()
-        let out = destination(source, dir, suffix: "normalized", ext: ext)
+        let out = destination(source, dir, suffix: "normalizado", ext: ext)
         let opts = ["-af", "loudnorm=I=\(o.loudness):TP=-1.5:LRA=11"] + (await FFmpeg.audioOptions(for: ext))
         try await FFmpeg.run(input: source, options: opts, output: out, progress: progress)
         return [out]
@@ -533,7 +533,7 @@ enum ToolRunner {
 
     static func channels(_ source: URL, _ o: ToolOptionsSnapshot, _ dir: URL, _ progress: @escaping (Double) -> Void) async throws -> [URL] {
         let info = await FFmpeg.info(of: source)
-        guard info.hasAudio else { throw ConversionError.invalidOptions("This file has no audio track.") }
+        guard info.hasAudio else { throw ConversionError.invalidOptions("Este arquivo não tem áudio.") }
         let ext = source.pathExtension.lowercased()
         let out = destination(source, dir, suffix: o.channels.title.lowercased(), ext: ext)
         var opts = ["-ac", o.channels == .mono ? "1" : "2"]
@@ -543,7 +543,7 @@ enum ToolRunner {
     }
 
     static func mute(_ source: URL, _ dir: URL, _ progress: @escaping (Double) -> Void) async throws -> [URL] {
-        let out = destination(source, dir, suffix: "muted")
+        let out = destination(source, dir, suffix: "sem som")
         try await FFmpeg.run(input: source, options: ["-c:v", "copy", "-an"], output: out, progress: progress)
         return [out]
     }

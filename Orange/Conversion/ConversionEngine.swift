@@ -24,14 +24,19 @@ final class ConversionEngine {
 
     func convert(_ files: [URL], to target: FileFormat) {
         guard let first = files.first, let directory = OutputNaming.outputDirectory(for: first) else { return }
-        for file in files {
-            let title = target.ext.isEmpty ? "Extract \(file.lastPathComponent)" : "\(file.lastPathComponent) → \(target.name)"
+        let jobs: [(UUID, URL, Converter)] = files.compactMap { file in
+            let title = target.ext.isEmpty ? "Extrair \(file.lastPathComponent)" : "\(file.lastPathComponent) → \(target.name)"
             let id = OperationCenter.shared.start(title)
             guard let converter = converter(for: file, target: target) else {
-                OperationCenter.shared.fail(id, ConversionError.unsupported("\(file.pathExtension.uppercased()) to \(target.name)"))
-                continue
+                OperationCenter.shared.fail(id, ConversionError.unsupported("\(file.pathExtension.uppercased()) para \(target.name)"))
+                return nil
             }
-            Task.detached(priority: .userInitiated) {
+            return (id, file, converter)
+        }
+        // Um arquivo por vez: um lote de vídeos não trava o Mac e dois resultados
+        // com o mesmo nome não disputam o mesmo arquivo.
+        Task.detached(priority: .userInitiated) {
+            for (id, file, converter) in jobs {
                 do {
                     let outputs = try await converter.convert(source: file, target: target, outputDirectory: directory) { value in
                         Task { @MainActor in OperationCenter.shared.progress(id, value) }

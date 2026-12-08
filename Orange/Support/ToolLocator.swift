@@ -28,6 +28,8 @@ enum ToolLocator {
 
     private static func locate(_ tool: Tool) -> URL? {
         let fm = FileManager.default
+        // Usado pelos testes para conferir as conversões nativas.
+        if (tool == .ffmpeg || tool == .ffprobe), ProcessInfo.processInfo.environment["ORANGE_NO_FFMPEG"] != nil { return nil }
         var candidates: [String] = []
         var customFFmpeg = UserDefaults.standard.string(forKey: "ffmpegPath")
         if let env = ProcessInfo.processInfo.environment["ORANGE_FFMPEG"], !env.isEmpty { customFFmpeg = env }

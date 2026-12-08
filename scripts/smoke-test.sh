@@ -1,10 +1,10 @@
 #!/bin/zsh
-# Runs the headless converter across the main routes. Usage: scripts/smoke-test.sh [path/to/Orange.app]
+# Runs the headless converter across the main routes. Usage: scripts/smoke-test.sh ["caminho/Orange Circle.app"]
 # Set ORANGE_FFMPEG=/path/to/ffmpeg to test media routes with a specific binary.
-APP=${1:-build/Build/Products/Debug/Orange.app}
-BIN="$APP/Contents/MacOS/Orange"
+APP=${1:-"build/Orange Circle.app"}
+BIN="$APP/Contents/MacOS/OrangeCircle"
 cd "$(dirname "$0")/.."
-[ -x "$BIN" ] || { echo "build first: xcodebuild -project Orange.xcodeproj -scheme Orange -derivedDataPath build CODE_SIGNING_ALLOWED=NO"; exit 1; }
+[ -x "$BIN" ] || { echo "compile antes: scripts/build.sh"; exit 1; }
 [ -f fixtures/sample.png ] || scripts/make-fixtures.sh
 rm -rf fixtures/out && mkdir -p fixtures/out
 pass=0; fail=0
@@ -29,9 +29,14 @@ run sample.zip tar; run sample.zip extract; run sample.txt zip; run sample.txt g
 "$BIN" --convert "fixtures/out/sample 2.pdf" docx fixtures/out >/dev/null 2>&1 && echo "ok    pdf → docx" || echo "FAIL  pdf → docx"
 if [ -f fixtures/sample.wav ]; then
   run sample.wav mp3; run sample.wav flac; run sample.wav ogg; run sample.wav opus; run sample.wav m4a
-  run sample.mp4 mov; run sample.mp4 webm; run sample.mp4 gif; run sample.mp4 mp3
+  run sample.mp4 mov; run h264.mp4 mov; run sample.mp4 webm; run sample.mp4 gif; run sample.mp4 mp3
   tool trim fixtures/sample.mp4; tool compress fixtures/sample.mp4; tool snapshot fixtures/sample.mp4; tool mute fixtures/sample.mp4; tool normalize fixtures/sample.wav
 fi
 tool compress fixtures/sample.jpg; tool metadata fixtures/sample.jpg; tool edit fixtures/sample.png; tool background fixtures/sample.png; tool crop fixtures/sample.png
 tool rotate fixtures/sample.png; tool createpdf fixtures/sample.png fixtures/sample.jpg; tool collage fixtures/sample.png fixtures/sample.jpg; tool merge fixtures/out/sample.pdf "fixtures/out/sample 2.pdf"
+if [ -f fixtures/h264.mp4 ]; then # só com o macOS, sem ffmpeg
+  export ORANGE_NO_FFMPEG=1
+  run h264.mp4 mov; run sample.mp4 mov; run h264.mov mp4; run sample.wav m4a; run sample.wav aiff; run sample.wav flac; run sample.m4a wav
+fi
 echo "passed: $pass  failed: $fail"
+[ $fail -eq 0 ]

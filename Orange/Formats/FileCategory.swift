@@ -9,18 +9,28 @@ enum FileCategory: String, CaseIterable, Codable, Hashable {
 
     var title: String {
         switch self {
-        case .image: return "Image"
-        case .video: return "Video"
-        case .audio: return "Audio"
+        case .image: return "Imagem"
+        case .video: return "Vídeo"
+        case .audio: return "Áudio"
         case .pdf: return "PDF"
-        case .document: return "Document"
+        case .document: return "Documento"
         case .slides: return "Slides"
-        case .spreadsheet: return "Spreadsheet"
+        case .spreadsheet: return "Planilha"
         case .epub: return "EPUB"
-        case .subtitle: return "Subtitles"
-        case .archive: return "Archive"
-        case .folder: return "Folder"
-        case .unknown: return "File"
+        case .subtitle: return "Legenda"
+        case .archive: return "Compactado"
+        case .folder: return "Pasta"
+        case .unknown: return "Arquivo"
+        }
+    }
+
+    var plural: String {
+        switch self {
+        case .image: return "imagens"
+        case .pdf: return "PDFs"
+        case .slides: return "slides"
+        case .epub: return "EPUBs"
+        default: return title.lowercased() + "s"
         }
     }
 
@@ -98,5 +108,5 @@ enum Formats {
     static let zip = FileFormat(ext: "zip", name: "ZIP", category: .archive)
     static let tar = FileFormat(ext: "tar", name: "TAR", category: .archive)
     static let gzip = FileFormat(ext: "gz", name: "GZIP", category: .archive)
-    static let extract = FileFormat(ext: "", name: "EXTRACT", category: .archive)
+    static let extract = FileFormat(ext: "", name: "EXTRAIR", category: .archive)
 }

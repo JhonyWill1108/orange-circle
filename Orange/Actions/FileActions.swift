@@ -5,10 +5,16 @@ import AppKit
 enum FileActions {
     static func perform(_ action: FileAction, on files: [URL]) {
         switch action {
-        case .airdrop:
-            guard let service = NSSharingService(named: .sendViaAirDrop) else { return }
-            NSApp.activate(ignoringOtherApps: true)
-            service.perform(withItems: files)
+        case .blip:
+            // "Blip…" é o serviço que o próprio Blip registra no macOS: abre a escolha de para quem enviar.
+            let pb = NSPasteboard.withUniqueName()
+            defer { pb.releaseGlobally() }
+            pb.writeObjects(files as [NSURL])
+            if !NSPerformService("Blip…", pb) {
+                let installed = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "net.blip.macos") != nil
+                let id = OperationCenter.shared.start("Enviar pelo Blip")
+                OperationCenter.shared.fail(id, ConversionError.invalidOptions(installed ? "O Blip não respondeu. Abra o Blip e tente de novo." : "Instale o Blip (blip.net) para enviar arquivos."))
+            }
         case .float:
             FloatShelfController.shared.add(files)
         case .copy:
@@ -20,11 +26,11 @@ enum FileActions {
             panel.canChooseDirectories = true
             panel.canChooseFiles = false
             panel.canCreateDirectories = true
-            panel.prompt = "Move Here"
-            panel.message = "Choose where to move \(files.count == 1 ? files[0].lastPathComponent : "\(files.count) items")."
+            panel.prompt = "Mover para cá"
+            panel.message = "Escolha para onde mover \(files.count == 1 ? files[0].lastPathComponent : "\(files.count) itens")."
             NSApp.activate(ignoringOtherApps: true)
             guard panel.runModal() == .OK, let destination = panel.url else { return }
-            let id = OperationCenter.shared.start("Move to \(destination.lastPathComponent)")
+            let id = OperationCenter.shared.start("Mover para \(destination.lastPathComponent)")
             var moved: [URL] = []
             do {
                 for file in files {

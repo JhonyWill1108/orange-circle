@@ -12,9 +12,9 @@ final class WheelModel: ObservableObject {
     var categoryTitle: String {
         let categories = Set(files.map(FormatCatalog.category(of:)))
         if categories.count == 1, let c = categories.first {
-            return files.count == 1 ? c.title : "\(files.count) \(c.title.lowercased())s"
+            return files.count == 1 ? c.title : "\(files.count) \(c.plural)"
         }
-        return "\(files.count) items"
+        return "\(files.count) itens"
     }
 
     var selectedItem: WheelItem? {
@@ -40,10 +40,10 @@ final class WheelModel: ObservableObject {
         switch mode {
         case .convert:
             items = FormatCatalog.targets(for: files).map { WheelItem(kind: .format($0)) }
-            if items.isEmpty { emptyMessage = "No conversions for this selection" }
+            if items.isEmpty { emptyMessage = "Sem conversão para esta seleção" }
         case .tools:
             items = Tools.tools(for: files).map { WheelItem(kind: .tool($0)) }
-            if items.isEmpty { emptyMessage = "No file tools for this selection" }
+            if items.isEmpty { emptyMessage = "Sem ferramentas para esta seleção" }
         case .actions:
             items = FileAction.allCases.map { WheelItem(kind: .action($0)) }
         }
@@ -73,6 +73,6 @@ final class WheelModel: ObservableObject {
     func setSelection(_ index: Int?) {
         guard index != selectedIndex else { return }
         selectedIndex = index
-        if index != nil { SoundPlayer.highlight() }
+        if index != nil { SoundPlayer.highlight(); Haptics.tick() }
     }
 }
