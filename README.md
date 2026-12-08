@@ -8,6 +8,14 @@
 | --- | --- | --- |
 | ![Roda de formatos com MP4 escolhido](docs/media/roda-convert.png) | ![Roda de ferramentas com Comprimir escolhido](docs/media/roda-tools.png) | ![Roda de ações com Fixar escolhido](docs/media/roda-actions.png) |
 
+## Instalar
+
+1. Baixe o arquivo `.dmg` em [Releases](https://github.com/JhonyWill1108/orange-circle/releases/latest) e abra.
+2. Arraste o **Orange Circle** para **Aplicativos** e abra o app.
+3. O app não é notarizado pela Apple, então o macOS bloqueia a primeira abertura. Libere em **Ajustes do Sistema → Privacidade e Segurança → Abrir Mesmo Assim**.
+
+Precisa do macOS 14 ou mais novo, em Mac com Apple Silicon ou Intel. Não há versão para Windows.
+
 ## Como usar
 
 - **Arrastando:** arraste um arquivo, toque em ⇧ e solte no formato. ⌘ abre as ferramentas e ⌃ abre as ações.
@@ -46,6 +54,7 @@ Precisa do macOS 14 ou mais novo e das Ferramentas de Linha de Comando da Apple.
 ```sh
 scripts/build.sh        # cria build/Orange Circle.app
 scripts/smoke-test.sh   # testa as conversões
+scripts/make-dmg.sh     # cria o instalador
 ```
 
 Quem usa o Xcode pode gerar o projeto com `xcodegen generate`. O app não é notarizado pela Apple.

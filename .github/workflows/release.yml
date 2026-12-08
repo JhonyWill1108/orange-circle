@@ -16,13 +16,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Compilar
-        run: scripts/build.sh "$BUILD"
+        run: scripts/build.sh "$BUILD" && scripts/make-dmg.sh
       - name: Publicar
         run: |
           VERSION=$(plutil -extract CFBundleShortVersionString raw Orange/Resources/Info.plist)
-          ZIP="Orange-Circle-$VERSION-$BUILD.zip"
-          ditto -c -k --sequesterRsrc --keepParent "build/Orange Circle.app" "$ZIP"
-          shasum -a 256 "$ZIP" > "$ZIP.sha256"
-          gh release create "v$VERSION-$BUILD" "$ZIP" "$ZIP.sha256" --target "$GITHUB_SHA" \
+          DMG="build/Orange-Circle-$VERSION.dmg"
+          gh release create "v$VERSION-$BUILD" "$DMG" "$DMG.sha256" --target "$GITHUB_SHA" \
             --title "Orange Circle $VERSION (build $BUILD)" \
-            --notes "Descompacte e mova para Aplicativos. O app não é notarizado pela Apple: na primeira vez, libere em Ajustes do Sistema → Privacidade e Segurança → Abrir Mesmo Assim."
+            --notes "Abra o DMG e arraste o app para Aplicativos. O app não é notarizado pela Apple: na primeira vez, libere em Ajustes do Sistema → Privacidade e Segurança → Abrir Mesmo Assim."
