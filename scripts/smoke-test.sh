@@ -30,7 +30,7 @@ run sample.zip tar; run sample.zip extract; run sample.txt zip; run sample.txt g
 if [ -f fixtures/sample.wav ]; then
   run sample.wav mp3; run sample.wav flac; run sample.wav ogg; run sample.wav opus; run sample.wav m4a
   run sample.mp4 mov; run h264.mp4 mov; run sample.mp4 webm; run sample.mp4 gif; run sample.mp4 mp3
-  tool trim fixtures/sample.mp4; tool compress fixtures/sample.mp4; tool snapshot fixtures/sample.mp4; tool mute fixtures/sample.mp4; tool normalize fixtures/sample.wav
+  tool social fixtures/sample.mp4; tool trim fixtures/sample.mp4; tool compress fixtures/sample.mp4; tool snapshot fixtures/sample.mp4; tool mute fixtures/sample.mp4; tool normalize fixtures/sample.wav
 fi
 tool compress fixtures/sample.jpg; tool metadata fixtures/sample.jpg; tool edit fixtures/sample.png; tool background fixtures/sample.png; tool crop fixtures/sample.png
 tool rotate fixtures/sample.png; tool createpdf fixtures/sample.png fixtures/sample.jpg; tool collage fixtures/sample.png fixtures/sample.jpg; tool merge fixtures/out/sample.pdf "fixtures/out/sample 2.pdf"

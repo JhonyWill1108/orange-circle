@@ -23,6 +23,10 @@ final class ToolOptions: ObservableObject {
     @Published var targetSizeKB: Int = 500
     @Published var reductionPercent: Int = 50
     @Published var maxDimension: Int = 0          // 0 = keep
+    // Redes
+    @Published var socialFormat: SocialFormat = .vertical
+    @Published var socialFit: SocialFit = .fill
+    @Published var socialNormalize = true
     // Metadata
     @Published var removeMetadata = true
     @Published var metaTitle = ""
@@ -68,4 +72,53 @@ final class ToolOptions: ObservableObject {
     @Published var collageCornerRadius: Double = 12
     // Merge
     @Published var mergeSorted = true
+
+    // MARK: Lembrar os últimos ajustes
+
+    private static let defaultsKey = "toolOptions"
+
+    /// Só o que faz sentido repetir. Tempos, páginas, recorte em pixels, título e palavras-chave
+    /// são de cada arquivo e voltam sempre vazios.
+    var saved: [String: Any] {
+        get {
+            ["compressionMode": compressionMode.rawValue, "strength": strength.rawValue, "targetSizeKB": targetSizeKB,
+             "reductionPercent": reductionPercent, "maxDimension": maxDimension,
+             "socialFormat": socialFormat.rawValue, "socialFit": socialFit.rawValue, "socialNormalize": socialNormalize,
+             "removeMetadata": removeMetadata, "metaAuthor": metaAuthor, "metaCopyright": metaCopyright,
+             "exposure": exposure, "brightness": brightness, "contrast": contrast, "saturation": saturation, "sharpness": sharpness,
+             "backgroundColor": Self.components(backgroundColor), "padding": padding, "cornerRadius": cornerRadius, "aspect": aspect.rawValue,
+             "cropAspect": cropAspect.rawValue, "redactionKind": redactionKind.rawValue, "redactionStyle": redactionStyle.rawValue,
+             "speed": speed, "loudness": loudness, "channels": channels.rawValue, "rotation": rotation,
+             "columns": columns, "spacing": spacing, "collageBackground": Self.components(collageBackground),
+             "collageCornerRadius": collageCornerRadius, "mergeSorted": mergeSorted]
+        }
+        set {
+            func put<T>(_ key: String, _ path: ReferenceWritableKeyPath<ToolOptions, T>) { if let v = newValue[key] as? T { self[keyPath: path] = v } }
+            func put<T: RawRepresentable>(_ key: String, choice path: ReferenceWritableKeyPath<ToolOptions, T>) where T.RawValue == String {
+                if let raw = newValue[key] as? String, let v = T(rawValue: raw) { self[keyPath: path] = v }
+            }
+            func put(_ key: String, color path: ReferenceWritableKeyPath<ToolOptions, Color>) {
+                if let c = newValue[key] as? [Double], c.count == 4 { self[keyPath: path] = Color(.sRGB, red: c[0], green: c[1], blue: c[2], opacity: c[3]) }
+            }
+            put("compressionMode", choice: \.compressionMode); put("strength", choice: \.strength); put("targetSizeKB", \.targetSizeKB)
+            put("reductionPercent", \.reductionPercent); put("maxDimension", \.maxDimension)
+            put("socialFormat", choice: \.socialFormat); put("socialFit", choice: \.socialFit); put("socialNormalize", \.socialNormalize)
+            put("removeMetadata", \.removeMetadata); put("metaAuthor", \.metaAuthor); put("metaCopyright", \.metaCopyright)
+            put("exposure", \.exposure); put("brightness", \.brightness); put("contrast", \.contrast); put("saturation", \.saturation); put("sharpness", \.sharpness)
+            put("backgroundColor", color: \.backgroundColor); put("padding", \.padding); put("cornerRadius", \.cornerRadius); put("aspect", choice: \.aspect)
+            put("cropAspect", choice: \.cropAspect); put("redactionKind", choice: \.redactionKind); put("redactionStyle", choice: \.redactionStyle)
+            put("speed", \.speed); put("loudness", \.loudness); put("channels", choice: \.channels); put("rotation", \.rotation)
+            put("columns", \.columns); put("spacing", \.spacing); put("collageBackground", color: \.collageBackground)
+            put("collageCornerRadius", \.collageCornerRadius); put("mergeSorted", \.mergeSorted)
+        }
+    }
+
+    func remember(in defaults: UserDefaults = .standard) { defaults.set(saved, forKey: Self.defaultsKey) }
+    func recall(from defaults: UserDefaults = .standard) { saved = defaults.dictionary(forKey: Self.defaultsKey) ?? [:] }
+    func reset() { saved = ToolOptions().saved }
+
+    private static func components(_ color: Color) -> [Double] {
+        let c = NSColor(color).usingColorSpace(.sRGB) ?? .white
+        return [c.redComponent, c.greenComponent, c.blueComponent, c.alphaComponent].map(Double.init)
+    }
 }

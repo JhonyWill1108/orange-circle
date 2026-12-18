@@ -4,7 +4,7 @@ import AppKit
 
 /// Headless mode used by the test script and handy for scripting:
 ///   "Orange Circle.app/Contents/MacOS/OrangeCircle" --convert <file> <ext> [outputDir]
-///   "Orange Circle.app/Contents/MacOS/OrangeCircle" --tool <toolId> <file...> [--out dir]
+///   "Orange Circle.app/Contents/MacOS/OrangeCircle" --tool <toolId> <file...> [--out dir] [--set ajuste=valor]
 ///   "Orange Circle.app/Contents/MacOS/OrangeCircle" --check-windows   (abre a janela de cada ferramenta e mede)
 /// Prints the produced paths, one per line, and exits non-zero on failure.
 enum CommandLineMode {
@@ -37,12 +37,21 @@ enum CommandLineMode {
                     outputs.forEach { print($0.path) }
                 } else {
                     var files = Array(args.dropFirst(3)).map { URL(fileURLWithPath: $0) }
+                    var changes: [String: Any] = [:]
+                    let known = ToolOptions().saved
+                    while let i = files.firstIndex(where: { $0.lastPathComponent == "--set" }), i + 1 < files.count {
+                        let pair = files[i + 1].lastPathComponent.split(separator: "=", maxSplits: 1).map(String.init)
+                        guard pair.count == 2, let current = known[pair[0]] else { throw ConversionError.invalidOptions("ajuste desconhecido: \(files[i + 1].lastPathComponent)") }
+                        changes[pair[0]] = current is Bool ? pair[1] == "true" : current is Int ? Int(pair[1]) as Any : current is Double ? Double(pair[1]) as Any : pair[1]
+                        files.removeSubrange(i...(i + 1))
+                    }
                     var directory: URL? = nil
                     if let i = files.firstIndex(where: { $0.lastPathComponent == "--out" }), i + 1 < files.count { directory = files[i + 1]; files.removeSubrange(i...(i + 1)) }
                     guard let tool = Tools.all.first(where: { $0.id == args[2] }), !files.isEmpty else { throw ConversionError.invalidOptions("usage: --tool <toolId> <file...> [--out dir]") }
-                    let options = await MainActor.run { ToolOptions() }
+                    let options = await MainActor.run { () -> ToolOptions in let o = ToolOptions(); o.saved = changes; return o }
                     let outputs = try await ToolRunner.run(tool, files: files, options: options, outputDirectory: directory ?? files[0].deletingLastPathComponent()) { _ in }
                     outputs.forEach { print($0.path) }
+                    if let note = await ToolRunner.note(tool, files: files, outputs: outputs, options: options) { FileHandle.standardError.write(Data((note + "\n").utf8)) }
                 }
             } catch {
                 FileHandle.standardError.write(Data("error: \(error.localizedDescription)\n".utf8))

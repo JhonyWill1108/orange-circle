@@ -9,12 +9,14 @@ final class ToolCoordinator {
 
     func present(tool: FileTool, files: [URL]) {
         let options = ToolOptions()
+        options.recall()
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 440, height: 380), styleMask: [.titled, .closable], backing: .buffered, defer: false)
         window.title = "\(tool.name.asTitle) · \(files.count == 1 ? files[0].lastPathComponent : "\(files.count) arquivos")"
         window.isReleasedWhenClosed = false
         let view = ToolOptionsView(tool: tool, files: files, options: options) { [weak self, weak window] in
             window?.close()
             if let window { self?.windows.removeAll { $0 == window } }
+            options.remember()
             self?.run(tool: tool, files: files, options: options)
         } onCancel: { [weak self, weak window] in
             window?.close()
@@ -36,7 +38,8 @@ final class ToolCoordinator {
                 let outputs = try await ToolRunner.run(tool, files: files, options: options, outputDirectory: directory) { value in
                     Task { @MainActor in OperationCenter.shared.progress(id, value) }
                 }
-                await MainActor.run { OperationCenter.shared.finish(id, outputs: outputs) }
+                let note = await ToolRunner.note(tool, files: files, outputs: outputs, options: options)
+                await MainActor.run { OperationCenter.shared.finish(id, outputs: outputs, note: note) }
             } catch {
                 await MainActor.run { OperationCenter.shared.fail(id, error) }
             }
@@ -73,6 +76,7 @@ struct ToolOptionsView: View {
             HStack {
                 Text(files.count == 1 ? files[0].lastPathComponent : "\(files.count) arquivos").font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                 Spacer()
+                Button("Padrão") { options.reset() }.help("Voltar aos ajustes de fábrica")
                 Button("Cancelar", action: onCancel).keyboardShortcut(.cancelAction)
                 Button("Aplicar", action: onRun).keyboardShortcut(.defaultAction).buttonStyle(BrandButtonStyle())
             }.padding()
@@ -94,6 +98,11 @@ struct ToolOptionsView: View {
             if category == .image || category == .video {
                 TextField("Maior lado em pixels (0 mantém)", value: $options.maxDimension, format: .number)
             }
+        case "social":
+            Picker("Formato", selection: $options.socialFormat) { ForEach(SocialFormat.allCases) { Text($0.title).tag($0) } }.pickerStyle(.segmented)
+            Picker("Enquadramento", selection: $options.socialFit) { ForEach(SocialFit.allCases) { Text($0.title).tag($0) } }
+            Toggle("Ajustar o volume para −14 LUFS", isOn: $options.socialNormalize)
+            Text("Sai em MP4 1080p, no fps do original (até 60). No fim, o painel mostra a medição do arquivo.").font(.caption).foregroundStyle(.secondary)
         case "metadata":
             Toggle("Remover todos os metadados", isOn: $options.removeMetadata)
             if !options.removeMetadata {

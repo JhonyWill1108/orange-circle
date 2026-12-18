@@ -27,6 +27,10 @@ O atalho ⌥⌘C só vale com o Finder na frente e substitui o "Copiar como Nome
 
 As teclas Z, X e C e o atalho ⌥⌘C podem ser trocados em **Ajustes**: clique na tecla e aperte a nova.
 
+## Pronto para redes
+
+Na roda de ferramentas de um vídeo, **Redes** cria um MP4 em 9:16, 4:5 ou 16:9, com o volume em −14 LUFS. No fim, o painel mostra o tamanho, o fps, o volume e o pico medidos no arquivo pronto. Precisa do ffmpeg.
+
 ## Formatos
 
 | Tipo | Entrada | Saída |

@@ -14,6 +14,7 @@ struct FileTool: Hashable, Identifiable {
 
 enum Tools {
     static let compress = FileTool(id: "compress", name: "COMPRIMIR", symbol: "arrow.down.right.and.arrow.up.left", categories: [.image, .video, .audio, .pdf], multiplicity: .any, summary: "Escolha o tamanho final, a qualidade ou um nível pronto.")
+    static let social = FileTool(id: "social", name: "REDES", symbol: "iphone", categories: [.video], multiplicity: .any, summary: "Formato, volume e qualidade no padrão das redes, já conferidos.")
     static let metadata = FileTool(id: "metadata", name: "METADADOS", symbol: "tag", categories: [.image, .video, .audio, .pdf], multiplicity: .any, summary: "Edite título, autor e direitos, ou remova todos os metadados.")
     static let edit = FileTool(id: "edit", name: "AJUSTAR", symbol: "slider.horizontal.3", categories: [.image], multiplicity: .any, summary: "Ajuste exposição, contraste, saturação e nitidez.")
     static let addBackground = FileTool(id: "background", name: "FUNDO", symbol: "rectangle.inset.filled", categories: [.image], multiplicity: .any, summary: "Coloque a foto sobre uma cor, com margem, proporção e cantos.")
@@ -31,7 +32,7 @@ enum Tools {
     static let rotate = FileTool(id: "rotate", name: "GIRAR", symbol: "rotate.right", categories: [.image, .pdf], multiplicity: .any, summary: "Gire de 90 em 90 graus.")
     static let mute = FileTool(id: "mute", name: "SEM SOM", symbol: "speaker.slash", categories: [.video], multiplicity: .any, summary: "Remova a faixa de áudio.")
 
-    static let all: [FileTool] = [compress, metadata, edit, addBackground, crop, redact, createPDF, collage, trim, split, merge, snapshot, speed, normalize, channels, rotate, mute]
+    static let all: [FileTool] = [compress, social, metadata, edit, addBackground, crop, redact, createPDF, collage, trim, split, merge, snapshot, speed, normalize, channels, rotate, mute]
 
     static func tools(for urls: [URL]) -> [FileTool] {
         let categories = Set(urls.map(FormatCatalog.category(of:)))

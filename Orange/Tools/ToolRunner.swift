@@ -13,6 +13,7 @@ enum ToolRunner {
         let snapshot = await MainActor.run { ToolOptionsSnapshot(options) }
         switch tool.id {
         case "compress": return try await each(files, progress) { try await compress($0, snapshot, outputDirectory) }
+        case "social": return try await each(files, progress) { try await social($0, snapshot, outputDirectory, progress) }
         case "metadata": return try await each(files, progress) { try await metadata($0, snapshot, outputDirectory) }
         case "edit": return try await each(files, progress) { try await adjust($0, snapshot, outputDirectory) }
         case "background": return try await each(files, progress) { try await addBackground($0, snapshot, outputDirectory) }
@@ -51,6 +52,53 @@ enum ToolRunner {
         var opts = await FFmpeg.videoOptions(for: ext, source: info)
         if opts.isEmpty { opts = ["-c:v", await FFmpeg.pick(["libx264", "h264_videotoolbox"]), "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k"] }
         return opts
+    }
+
+    // MARK: Resumo no fim
+
+    /// Texto do painel quando a ferramenta tem algo a contar além do nome do arquivo.
+    static func note(_ tool: FileTool, files: [URL], outputs: [URL], options: ToolOptions) async -> String? {
+        switch tool.id {
+        case "compress": return savings(before: totalSize(files), after: totalSize(outputs))
+        case "social":
+            let o = await MainActor.run { ToolOptionsSnapshot(options) }
+            var lines: [String] = []
+            for (file, output) in zip(files, outputs) { lines.append(await SocialVideo.report(output, source: file, format: o.socialFormat, normalize: o.socialNormalize)) }
+            guard lines.count > 1 else { return lines.first }
+            let bad = lines.filter { $0.hasPrefix("Atenção") }.count
+            let title = bad == 0 ? "\(lines.count) vídeos no padrão" : "Atenção: \(bad) de \(lines.count) fora do padrão"
+            return title + "\n" + zip(outputs, lines).map { "\($0.lastPathComponent): \($1)" }.joined(separator: "\n")
+        default: return nil
+        }
+    }
+
+    private static func totalSize(_ files: [URL]) -> Int {
+        files.reduce(0) { $0 + (((try? FileManager.default.attributesOfItem(atPath: $1.path))?[.size] as? Int) ?? 0) }
+    }
+
+    static func savings(before: Int, after: Int) -> String? {
+        guard before > 0, after > 0 else { return nil }
+        let sizes = "\(size(before)) → \(size(after))"
+        let percent = Int((Double(after - before) / Double(before) * 100).rounded())
+        if after > before { return "\(sizes): ficou maior que o original" }
+        return percent == 0 ? "\(sizes): quase igual" : "\(sizes) (−\(-percent)%)"
+    }
+
+    private static func size(_ bytes: Int) -> String {
+        let kb = Double(bytes) / 1000
+        if kb < 1 { return "\(bytes) bytes" }
+        if kb < 1000 { return "\(Int(kb.rounded())) KB" }
+        let mb = kb / 1000
+        let text = mb < 1000 ? String(format: "%.1f MB", mb) : String(format: "%.2f GB", mb / 1000)
+        return text.replacingOccurrences(of: ".", with: ",")
+    }
+
+    // MARK: Redes
+
+    static func social(_ source: URL, _ o: ToolOptionsSnapshot, _ dir: URL, _ progress: @escaping (Double) -> Void) async throws -> [URL] {
+        let out = destination(source, dir, suffix: o.socialFormat.suffix, ext: "mp4")
+        try await SocialVideo.convert(source, to: out, format: o.socialFormat, fit: o.socialFit, normalize: o.socialNormalize, progress: progress)
+        return [out]
     }
 
     // MARK: Compress
@@ -613,6 +661,7 @@ enum ToolRunner {
 /// Plain-value copy of `ToolOptions` so background work never touches the observable object.
 struct ToolOptionsSnapshot {
     let compressionMode: CompressionMode, strength: CompressionStrength, targetSizeKB: Int, reductionPercent: Int, maxDimension: Int
+    let socialFormat: SocialFormat, socialFit: SocialFit, socialNormalize: Bool
     let removeMetadata: Bool, metaTitle: String, metaAuthor: String, metaCopyright: String, metaKeywords: String
     let exposure: Double, brightness: Double, contrast: Double, saturation: Double, sharpness: Double
     let backgroundColor: CGColor, padding: Double, cornerRadius: Double, aspect: AspectPreset
@@ -624,6 +673,7 @@ struct ToolOptionsSnapshot {
 
     @MainActor init(_ o: ToolOptions) {
         compressionMode = o.compressionMode; strength = o.strength; targetSizeKB = o.targetSizeKB; reductionPercent = o.reductionPercent; maxDimension = o.maxDimension
+        socialFormat = o.socialFormat; socialFit = o.socialFit; socialNormalize = o.socialNormalize
         removeMetadata = o.removeMetadata; metaTitle = o.metaTitle; metaAuthor = o.metaAuthor; metaCopyright = o.metaCopyright; metaKeywords = o.metaKeywords
         exposure = o.exposure; brightness = o.brightness; contrast = o.contrast; saturation = o.saturation; sharpness = o.sharpness
         backgroundColor = NSColor(o.backgroundColor).cgColor; padding = o.padding; cornerRadius = o.cornerRadius; aspect = o.aspect

@@ -46,13 +46,13 @@ final class OperationCenter: ObservableObject {
         if let detail { items[index].detail = detail }
     }
 
-    func finish(_ id: UUID, outputs: [URL]) {
+    func finish(_ id: UUID, outputs: [URL], note: String? = nil) {
         cancellers[id] = nil
         guard let index = items.firstIndex(where: { $0.id == id }), items[index].state != .cancelled else { return }
         items[index].progress = 1
         items[index].state = .done
         items[index].outputs = outputs
-        items[index].detail = outputs.map(\.lastPathComponent).joined(separator: ", ")
+        items[index].detail = note ?? outputs.map(\.lastPathComponent).joined(separator: ", ")
         RecentStore.shared.add(outputs)
         SoundPlayer.completed()
         ProgressPanelController.shared.operationEnded()

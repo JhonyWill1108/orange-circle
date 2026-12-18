@@ -9,20 +9,21 @@ enum Previews {
         NSApp.appearance = NSAppearance(named: .darkAqua)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let radius = CGFloat(150)
-        for (mode, file, selected) in [(WheelMode.convert, "clipe.mov", 0), (.tools, "foto.png", 0), (.actions, "foto.png", 1)] {
+        for (mode, file, selected) in [(WheelMode.convert, "clipe.mov", 0), (.tools, "foto.png", 0), (.tools, "clipe.mov", 1), (.actions, "foto.png", 1)] {
             let model = WheelModel()
             model.load(files: [URL(fileURLWithPath: "/exemplo/\(file)")], mode: mode)
             model.selectedIndex = selected
-            try save(WheelView(model: model, outerRadius: radius, innerRadius: radius * 0.36).padding(10), directory, "roda-\(mode.rawValue)")
+            try save(WheelView(model: model, outerRadius: radius, innerRadius: radius * 0.36).padding(10), directory, "roda-\(mode.rawValue)\(file == "clipe.mov" && mode == .tools ? "-video" : "")")
         }
         var running = OperationItem(title: "entrevista.mov → MP4"); running.progress = 0.62
-        var done = OperationItem(title: "foto.heic → JPG"); done.state = .done; done.detail = "foto.jpg"; done.outputs = [URL(fileURLWithPath: "/exemplo/foto.jpg")]
+        var done = OperationItem(title: "foto.heic → JPG"); done.state = .done; done.detail = "4,2 MB → 900 KB (−79%)"; done.outputs = [URL(fileURLWithPath: "/exemplo/foto.jpg")]
         var failed = OperationItem(title: "aula.pptx → PDF"); failed.state = .failed(""); failed.detail = ConversionError.toolMissing("soffice").localizedDescription
         let center = OperationCenter(); center.items = [running, done, failed]
         try save(ProgressPanelView(center: center), directory, "progresso")
         try save(WelcomeView {}, directory, "boas-vindas")
         try save(SettingsView(), directory, "ajustes")
         let photo = [URL(fileURLWithPath: "/exemplo/foto.png")]
+        try save(ToolOptionsView(tool: Tools.social, files: [URL(fileURLWithPath: "/exemplo/entrevista.mov")], options: ToolOptions(), onRun: {}, onCancel: {}).frame(height: 400), directory, "redes")
         try save(ToolOptionsView(tool: Tools.compress, files: photo, options: ToolOptions(), onRun: {}, onCancel: {}).frame(height: 330), directory, "comprimir")
     }
 
