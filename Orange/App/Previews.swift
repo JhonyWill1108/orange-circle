@@ -23,6 +23,9 @@ enum Previews {
         try save(WelcomeView {}, directory, "boas-vindas")
         try save(SettingsView(), directory, "ajustes")
         let photo = [URL(fileURLWithPath: "/exemplo/foto.png")]
+        for tool in [Tools.watermark, Tools.proxy, Tools.captions, Tools.sheet] {
+            try save(ToolOptionsView(tool: tool, files: [URL(fileURLWithPath: "/exemplo/entrevista.mov")], options: ToolOptions(), onRun: {}, onCancel: {}).frame(height: 420), directory, tool.id)
+        }
         try save(ToolOptionsView(tool: Tools.social, files: [URL(fileURLWithPath: "/exemplo/entrevista.mov")], options: ToolOptions(), onRun: {}, onCancel: {}).frame(height: 400), directory, "redes")
         try save(ToolOptionsView(tool: Tools.compress, files: photo, options: ToolOptions(), onRun: {}, onCancel: {}).frame(height: 330), directory, "comprimir")
     }

@@ -94,7 +94,7 @@ enum SocialVideo {
         return (lufs, peak)
     }
 
-    private static func probe(_ url: URL, _ entry: String) async -> String {
+    static func probe(_ url: URL, _ entry: String) async -> String {
         guard let ffprobe = ToolLocator.url(for: .ffprobe),
               let result = try? await ProcessRunner.run(ffprobe, ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=\(entry)", "-of", "default=noprint_wrappers=1:nokey=1", url.path]) else { return "" }
         return result.stdoutText.split(separator: "\n").first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""

@@ -32,7 +32,14 @@ enum Tools {
     static let rotate = FileTool(id: "rotate", name: "GIRAR", symbol: "rotate.right", categories: [.image, .pdf], multiplicity: .any, summary: "Gire de 90 em 90 graus.")
     static let mute = FileTool(id: "mute", name: "SEM SOM", symbol: "speaker.slash", categories: [.video], multiplicity: .any, summary: "Remova a faixa de áudio.")
 
-    static let all: [FileTool] = [compress, social, metadata, edit, addBackground, crop, redact, createPDF, collage, trim, split, merge, snapshot, speed, normalize, channels, rotate, mute]
+    static let cutout = FileTool(id: "cutout", name: "SEM FUNDO", symbol: "person.and.background.dotted", categories: [.image], multiplicity: .any, summary: "Tire o fundo e salve em PNG transparente, sem sair do Mac.")
+    static let watermark = FileTool(id: "watermark", name: "MARCA", symbol: "seal", categories: [.image, .video], multiplicity: .any, summary: "Coloque o seu logo por cima da foto ou do vídeo.")
+    static let sheet = FileTool(id: "sheet", name: "CAPTURAS", symbol: "rectangle.grid.3x2", categories: [.video], multiplicity: .any, summary: "Veja o take inteiro numa imagem, com o tempo de cada quadro.")
+    static let proxy = FileTool(id: "proxy", name: "PROXY", symbol: "film.stack", categories: [.video], multiplicity: .any, summary: "Cópia leve para editar ou prévia com LUT.")
+    static let captions = FileTool(id: "captions", name: "LEGENDA", symbol: "captions.bubble", categories: [.video, .audio], multiplicity: .any, summary: "Transforme a fala em legenda .srt, sem sair do Mac.")
+
+    // Ferramenta nova entra no fim: as teclas 1 a 9 das outras não mudam.
+    static let all: [FileTool] = [compress, social, metadata, edit, addBackground, crop, redact, createPDF, collage, trim, split, merge, snapshot, speed, normalize, channels, rotate, mute, cutout, watermark, sheet, proxy, captions]
 
     static func tools(for urls: [URL]) -> [FileTool] {
         let categories = Set(urls.map(FormatCatalog.category(of:)))

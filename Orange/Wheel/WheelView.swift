@@ -37,7 +37,9 @@ struct WheelView: View {
         let end = start + slice - 2 * gapRadians
         let mid = (start + end) / 2
         let selected = model.selectedIndex == index
-        let labelRadius = (innerRadius + outerRadius) / 2 + 8
+        let labelRadius = (innerRadius + outerRadius) / 2 + (count > 11 ? 16 : 8)
+        // Em cima e embaixo os vizinhos ficam lado a lado: o texto não pode passar da própria fatia.
+        let labelWidth = min(max(44, (outerRadius - innerRadius) * 0.95), slice * labelRadius / max(abs(cos(mid)), 0.01) - 3)
         return ZStack {
             PetalShape(startAngle: start, endAngle: end, innerRadius: innerRadius, outerRadius: outerRadius)
                 .fill(selected ? Brand.orange : Brand.petal)
@@ -52,7 +54,7 @@ struct WheelView: View {
                     .lineLimit(1).minimumScaleFactor(0.6)
             }
             .foregroundStyle(selected ? Brand.onOrange : Brand.text)
-            .frame(width: max(44, (outerRadius - innerRadius) * 0.95))
+            .frame(width: labelWidth)
             .offset(x: sin(mid) * labelRadius, y: -cos(mid) * labelRadius)
             if index < 9 {
                 Text("\(index + 1)")

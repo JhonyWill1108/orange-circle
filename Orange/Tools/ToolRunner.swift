@@ -14,6 +14,19 @@ enum ToolRunner {
         switch tool.id {
         case "compress": return try await each(files, progress) { try await compress($0, snapshot, outputDirectory) }
         case "social": return try await each(files, progress) { try await social($0, snapshot, outputDirectory, progress) }
+        case "sheet": return try await each(files, progress) { try await sheet($0, snapshot, outputDirectory, progress) }
+        case "cutout": return try await each(files, progress) { try await cutout($0, snapshot, outputDirectory) }
+        case "watermark": return try await each(files, progress) { try await watermark($0, snapshot, outputDirectory, progress) }
+        case "proxy":
+            // Um segundo arquivo ("take 2.mov") não seria achado pelo Resolve: quem já tem proxy fica como está.
+            let pending = files.filter { !snapshot.lutPath.isEmpty || !FileManager.default.fileExists(atPath: proxyFolder($0, snapshot, outputDirectory).appendingPathComponent($0.deletingPathExtension().lastPathComponent + ".mov").path) }
+            guard !pending.isEmpty else { throw ConversionError.invalidOptions("Já existe proxy na pasta Proxy. Para refazer, apague o antigo.") }
+            return try await each(pending, progress) { try await proxy($0, snapshot, outputDirectory, progress) }
+        case "captions": return try await each(files, progress) { source in
+            let out = destination(source, outputDirectory, suffix: "legenda", ext: "srt")
+            try await Captioner.transcribe(source, to: out, language: snapshot.captionLanguage, shape: snapshot.captionShape, progress: progress)
+            return [out]
+        }
         case "metadata": return try await each(files, progress) { try await metadata($0, snapshot, outputDirectory) }
         case "edit": return try await each(files, progress) { try await adjust($0, snapshot, outputDirectory) }
         case "background": return try await each(files, progress) { try await addBackground($0, snapshot, outputDirectory) }
@@ -60,6 +73,9 @@ enum ToolRunner {
     static func note(_ tool: FileTool, files: [URL], outputs: [URL], options: ToolOptions) async -> String? {
         switch tool.id {
         case "compress": return savings(before: totalSize(files), after: totalSize(outputs))
+        case "captions":
+            let blocks = outputs.reduce(0) { $0 + (((try? String(contentsOf: $1, encoding: .utf8)).flatMap { try? Subtitles.parse($0) })?.count ?? 0) }
+            return "\(blocks) bloco\(blocks == 1 ? "" : "s") · revise nomes e números"
         case "social":
             let o = await MainActor.run { ToolOptionsSnapshot(options) }
             var lines: [String] = []
@@ -98,6 +114,53 @@ enum ToolRunner {
     static func social(_ source: URL, _ o: ToolOptionsSnapshot, _ dir: URL, _ progress: @escaping (Double) -> Void) async throws -> [URL] {
         let out = destination(source, dir, suffix: o.socialFormat.suffix, ext: "mp4")
         try await SocialVideo.convert(source, to: out, format: o.socialFormat, fit: o.socialFit, normalize: o.socialNormalize, progress: progress)
+        return [out]
+    }
+
+    // MARK: Capturas, recorte, marca e proxy
+
+    static func sheet(_ source: URL, _ o: ToolOptionsSnapshot, _ dir: URL, _ progress: @escaping (Double) -> Void) async throws -> [URL] {
+        let out = destination(source, dir, suffix: "capturas", ext: "jpg")
+        try await ContactSheet.make(source, to: out, columns: max(1, o.sheetColumns), interval: o.sheetInterval, progress: progress)
+        return [out]
+    }
+
+    static func cutout(_ source: URL, _ o: ToolOptionsSnapshot, _ dir: URL) async throws -> [URL] {
+        let result = try BackgroundRemover.remove(from: try await ImageLoader.cgImage(from: source), trim: o.cutoutTrim)
+        let out = destination(source, dir, suffix: "sem fundo", ext: "png")
+        try ImageIOWriter.write(result, to: out, ext: "png", quality: nil)
+        return [out]
+    }
+
+    static func watermark(_ source: URL, _ o: ToolOptionsSnapshot, _ dir: URL, _ progress: @escaping (Double) -> Void) async throws -> [URL] {
+        guard !o.watermarkPath.isEmpty else { throw ConversionError.invalidOptions("Escolha o arquivo do logo.") }
+        guard FileManager.default.fileExists(atPath: o.watermarkPath) else { throw ConversionError.invalidOptions("Não achei o logo. Escolha o arquivo de novo.") }
+        let style = Watermark.Style(logo: URL(fileURLWithPath: o.watermarkPath), position: o.watermarkPosition, size: o.watermarkSize, opacity: o.watermarkOpacity, margin: o.watermarkMargin)
+        if FormatCatalog.category(of: source) == .video {
+            let out = destination(source, dir, suffix: "com marca", ext: source.pathExtension.lowercased() == "mov" ? "mov" : "mp4")
+            try await Watermark.video(source, to: out, style, progress: progress)
+            return [out]
+        }
+        let out = destination(source, dir, suffix: "com marca", ext: outputExt(source))
+        try write(try await Watermark.apply(to: try await ImageLoader.cgImage(from: source), style), to: out)
+        return [out]
+    }
+
+    private static func proxyFolder(_ source: URL, _ o: ToolOptionsSnapshot, _ dir: URL) -> URL {
+        (o.proxyBesideSource ? source.deletingLastPathComponent() : dir).appendingPathComponent("Proxy", isDirectory: true)
+    }
+
+    static func proxy(_ source: URL, _ o: ToolOptionsSnapshot, _ dir: URL, _ progress: @escaping (Double) -> Void) async throws -> [URL] {
+        let lut = o.lutPath.isEmpty ? nil : URL(fileURLWithPath: o.lutPath)
+        let out: URL
+        if lut == nil {
+            let folder = proxyFolder(source, o, dir)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            out = OutputNaming.destination(for: source, in: folder, ext: "mov")
+        } else {
+            out = destination(source, dir, suffix: "com LUT", ext: "mov")
+        }
+        try await ProxyVideo.make(source, to: out, size: o.proxySize, codec: o.proxyCodec, lut: lut, progress: progress)
         return [out]
     }
 
@@ -662,6 +725,10 @@ enum ToolRunner {
 struct ToolOptionsSnapshot {
     let compressionMode: CompressionMode, strength: CompressionStrength, targetSizeKB: Int, reductionPercent: Int, maxDimension: Int
     let socialFormat: SocialFormat, socialFit: SocialFit, socialNormalize: Bool
+    let sheetColumns: Int, sheetInterval: Double, cutoutTrim: Bool
+    let watermarkPath: String, watermarkPosition: WatermarkPosition, watermarkSize: Double, watermarkOpacity: Double, watermarkMargin: Double
+    let proxySize: ProxySize, proxyCodec: ProxyCodec, lutPath: String, proxyBesideSource: Bool
+    let captionLanguage: CaptionLanguage, captionShape: CaptionShape
     let removeMetadata: Bool, metaTitle: String, metaAuthor: String, metaCopyright: String, metaKeywords: String
     let exposure: Double, brightness: Double, contrast: Double, saturation: Double, sharpness: Double
     let backgroundColor: CGColor, padding: Double, cornerRadius: Double, aspect: AspectPreset
@@ -674,6 +741,10 @@ struct ToolOptionsSnapshot {
     @MainActor init(_ o: ToolOptions) {
         compressionMode = o.compressionMode; strength = o.strength; targetSizeKB = o.targetSizeKB; reductionPercent = o.reductionPercent; maxDimension = o.maxDimension
         socialFormat = o.socialFormat; socialFit = o.socialFit; socialNormalize = o.socialNormalize
+        sheetColumns = o.sheetColumns; sheetInterval = o.sheetInterval; cutoutTrim = o.cutoutTrim
+        watermarkPath = o.watermarkPath; watermarkPosition = o.watermarkPosition; watermarkSize = o.watermarkSize; watermarkOpacity = o.watermarkOpacity; watermarkMargin = o.watermarkMargin
+        proxySize = o.proxySize; proxyCodec = o.proxyCodec; lutPath = o.lutPath; proxyBesideSource = o.proxyBesideSource
+        captionLanguage = o.captionLanguage; captionShape = o.captionShape
         removeMetadata = o.removeMetadata; metaTitle = o.metaTitle; metaAuthor = o.metaAuthor; metaCopyright = o.metaCopyright; metaKeywords = o.metaKeywords
         exposure = o.exposure; brightness = o.brightness; contrast = o.contrast; saturation = o.saturation; sharpness = o.sharpness
         backgroundColor = NSColor(o.backgroundColor).cgColor; padding = o.padding; cornerRadius = o.cornerRadius; aspect = o.aspect

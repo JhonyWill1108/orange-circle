@@ -27,6 +27,25 @@ final class ToolOptions: ObservableObject {
     @Published var socialFormat: SocialFormat = .vertical
     @Published var socialFit: SocialFit = .fill
     @Published var socialNormalize = true
+    // Folha de capturas
+    @Published var sheetColumns = 4
+    @Published var sheetInterval: Double = 5
+    // Sem fundo
+    @Published var cutoutTrim = false
+    // Marca d'água
+    @Published var watermarkPath = ""
+    @Published var watermarkPosition: WatermarkPosition = .bottomRight
+    @Published var watermarkSize: Double = 18
+    @Published var watermarkOpacity: Double = 80
+    @Published var watermarkMargin: Double = 4
+    // Proxy e LUT
+    @Published var proxySize: ProxySize = .half
+    @Published var proxyCodec: ProxyCodec = .prores
+    @Published var lutPath = ""                    // não é lembrada: o próximo proxy viraria prévia sem a pessoa notar
+    var proxyBesideSource = false
+    // Legenda
+    @Published var captionLanguage: CaptionLanguage = .pt
+    @Published var captionShape: CaptionShape = .reels
     // Metadata
     @Published var removeMetadata = true
     @Published var metaTitle = ""
@@ -84,6 +103,11 @@ final class ToolOptions: ObservableObject {
             ["compressionMode": compressionMode.rawValue, "strength": strength.rawValue, "targetSizeKB": targetSizeKB,
              "reductionPercent": reductionPercent, "maxDimension": maxDimension,
              "socialFormat": socialFormat.rawValue, "socialFit": socialFit.rawValue, "socialNormalize": socialNormalize,
+             "sheetColumns": sheetColumns, "sheetInterval": sheetInterval, "cutoutTrim": cutoutTrim,
+             "watermarkPath": watermarkPath, "watermarkPosition": watermarkPosition.rawValue, "watermarkSize": watermarkSize,
+             "watermarkOpacity": watermarkOpacity, "watermarkMargin": watermarkMargin,
+             "proxySize": proxySize.rawValue, "proxyCodec": proxyCodec.rawValue, "lutPath": lutPath,
+             "captionLanguage": captionLanguage.rawValue, "captionShape": captionShape.rawValue,
              "removeMetadata": removeMetadata, "metaAuthor": metaAuthor, "metaCopyright": metaCopyright,
              "exposure": exposure, "brightness": brightness, "contrast": contrast, "saturation": saturation, "sharpness": sharpness,
              "backgroundColor": Self.components(backgroundColor), "padding": padding, "cornerRadius": cornerRadius, "aspect": aspect.rawValue,
@@ -103,6 +127,11 @@ final class ToolOptions: ObservableObject {
             put("compressionMode", choice: \.compressionMode); put("strength", choice: \.strength); put("targetSizeKB", \.targetSizeKB)
             put("reductionPercent", \.reductionPercent); put("maxDimension", \.maxDimension)
             put("socialFormat", choice: \.socialFormat); put("socialFit", choice: \.socialFit); put("socialNormalize", \.socialNormalize)
+            put("sheetColumns", \.sheetColumns); put("sheetInterval", \.sheetInterval); put("cutoutTrim", \.cutoutTrim)
+            put("watermarkPath", \.watermarkPath); put("watermarkPosition", choice: \.watermarkPosition); put("watermarkSize", \.watermarkSize)
+            put("watermarkOpacity", \.watermarkOpacity); put("watermarkMargin", \.watermarkMargin)
+            put("proxySize", choice: \.proxySize); put("proxyCodec", choice: \.proxyCodec); put("lutPath", \.lutPath)
+            put("captionLanguage", choice: \.captionLanguage); put("captionShape", choice: \.captionShape)
             put("removeMetadata", \.removeMetadata); put("metaAuthor", \.metaAuthor); put("metaCopyright", \.metaCopyright)
             put("exposure", \.exposure); put("brightness", \.brightness); put("contrast", \.contrast); put("saturation", \.saturation); put("sharpness", \.sharpness)
             put("backgroundColor", color: \.backgroundColor); put("padding", \.padding); put("cornerRadius", \.cornerRadius); put("aspect", choice: \.aspect)
@@ -113,7 +142,7 @@ final class ToolOptions: ObservableObject {
         }
     }
 
-    func remember(in defaults: UserDefaults = .standard) { defaults.set(saved, forKey: Self.defaultsKey) }
+    func remember(in defaults: UserDefaults = .standard) { defaults.set(saved.filter { $0.key != "lutPath" }, forKey: Self.defaultsKey) }
     func recall(from defaults: UserDefaults = .standard) { saved = defaults.dictionary(forKey: Self.defaultsKey) ?? [:] }
     func reset() { saved = ToolOptions().saved }
 

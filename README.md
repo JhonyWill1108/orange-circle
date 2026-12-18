@@ -2,7 +2,7 @@
 
 # Orange Circle
 
-**Converta arquivos no Mac sem sair do Finder.** Fica na barra de menus e roda tudo no próprio Mac: sem conta, sem envio de arquivos e sem coleta de dados.
+**Converta arquivos no Mac sem sair do Finder.** Fica na barra de menus e roda tudo no próprio Mac: sem conta, sem envio de arquivos e sem coleta de dados. A única consulta à internet é ao GitHub, uma vez por dia, para avisar de versão nova; dá para desligar nos Ajustes.
 
 | Converter | Ferramentas | Ações |
 | --- | --- | --- |
@@ -30,6 +30,18 @@ As teclas Z, X e C e o atalho ⌥⌘C podem ser trocados em **Ajustes**: clique 
 ## Pronto para redes
 
 Na roda de ferramentas de um vídeo, **Redes** cria um MP4 em 9:16, 4:5 ou 16:9, com o volume em −14 LUFS. No fim, o painel mostra o tamanho, o fps, o volume e o pico medidos no arquivo pronto. Precisa do ffmpeg.
+
+## Para quem grava e edita
+
+| Ferramenta | O que faz |
+| --- | --- |
+| **Legenda** | Transforma a fala em `.srt`, com o Whisper instalado no Mac. Precisa do `whisper-cpp` e de um modelo `ggml-….bin`, ou do `mlx_whisper` com o large-v3-turbo já baixado |
+| **Capturas** | Junta os quadros do vídeo numa imagem, cada um com o seu tempo |
+| **Proxy** | Cria a cópia leve na pasta `Proxy`, com o mesmo nome e timecode. Com LUT, cria uma prévia já com cor |
+| **Marca** | Coloca o seu logo em fotos e vídeos |
+| **Sem fundo** | Tira o fundo da foto e salva em PNG transparente |
+
+A qualidade da conversão de vídeo fica em **Ajustes → Resultado**.
 
 ## Formatos
 

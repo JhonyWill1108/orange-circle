@@ -44,6 +44,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settings.$finderShortcut.removeDuplicates().sink { [weak self] shortcut in
             self?.hotKey.shortcut = shortcut
         }.store(in: &subscriptions)
+        settings.$videoQuality.sink { MediaConverter.quality = $0 }.store(in: &subscriptions)
+        UpdateChecker.shared.start()
         if !AppSettings.shared.hasSeenWelcome {
             WelcomeWindowController.shared.show()
         }

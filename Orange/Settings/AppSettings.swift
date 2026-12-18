@@ -27,8 +27,11 @@ final class AppSettings: ObservableObject {
     /// Pausa só até o app fechar, para ninguém esquecer o app desligado.
     @Published var isPaused = false
     @Published var outputLocation: OutputLocation { didSet { defaults.set(outputLocation.rawValue, forKey: "outputLocation") } }
+    @Published var videoQuality: VideoQuality { didSet { defaults.set(videoQuality.rawValue, forKey: "videoQuality") } }
     @Published var terminalApp: TerminalApp { didSet { defaults.set(terminalApp.rawValue, forKey: "terminalApp") } }
     @Published var ffmpegPath: String? { didSet { defaults.set(ffmpegPath, forKey: "ffmpegPath"); ToolLocator.invalidate() } }
+    @Published var whisperModelPath: String? { didSet { defaults.set(whisperModelPath, forKey: "whisperModelPath") } }
+    @Published var checkUpdates: Bool { didSet { defaults.set(checkUpdates, forKey: "checkUpdates") } }
     @Published var hasSeenWelcome: Bool { didSet { defaults.set(hasSeenWelcome, forKey: "hasSeenWelcome") } }
     @Published var wheelRadius: Double { didSet { defaults.set(wheelRadius, forKey: "wheelRadius") } }
     @Published var launchAtLogin: Bool {
@@ -53,8 +56,11 @@ final class AppSettings: ObservableObject {
         hapticsEnabled = defaults.object(forKey: "hapticsEnabled") as? Bool ?? true
         finderHotKeyEnabled = defaults.object(forKey: "finderHotKeyEnabled") as? Bool ?? true
         outputLocation = OutputLocation(rawValue: defaults.string(forKey: "outputLocation") ?? "") ?? .besideOriginal
+        videoQuality = VideoQuality(rawValue: defaults.string(forKey: "videoQuality") ?? "") ?? .balanced
         terminalApp = TerminalApp(rawValue: defaults.string(forKey: "terminalApp") ?? "") ?? .terminal
         ffmpegPath = defaults.string(forKey: "ffmpegPath")
+        whisperModelPath = defaults.string(forKey: "whisperModelPath")
+        checkUpdates = defaults.object(forKey: "checkUpdates") as? Bool ?? true
         hasSeenWelcome = defaults.bool(forKey: "hasSeenWelcome")
         wheelRadius = defaults.object(forKey: "wheelRadius") as? Double ?? 150
         launchAtLogin = SMAppService.mainApp.status == .enabled

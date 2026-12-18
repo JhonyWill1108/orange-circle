@@ -6,11 +6,12 @@ import AppKit
 ///   "Orange Circle.app/Contents/MacOS/OrangeCircle" --convert <file> <ext> [outputDir]
 ///   "Orange Circle.app/Contents/MacOS/OrangeCircle" --tool <toolId> <file...> [--out dir] [--set ajuste=valor]
 ///   "Orange Circle.app/Contents/MacOS/OrangeCircle" --check-windows   (abre a janela de cada ferramenta e mede)
+///   "Orange Circle.app/Contents/MacOS/OrangeCircle" --check-update [versão]   (compara com a última do GitHub)
 /// Prints the produced paths, one per line, and exits non-zero on failure.
 enum CommandLineMode {
     static func runIfRequested() -> Bool {
         let args = CommandLine.arguments
-        guard args.count >= 2, ["--convert", "--tool", "--list", "--check-windows"].contains(args[1]) else { return false }
+        guard args.count >= 2, ["--convert", "--tool", "--list", "--check-windows", "--check-update"].contains(args[1]) else { return false }
         if args[1] == "--check-windows" { MainActor.assumeIsolated { checkWindows() } }
         if args[1] == "--list" {
             for category in FileCategory.allCases {
@@ -23,7 +24,10 @@ enum CommandLineMode {
         Task.detached {
             var status: Int32 = 0
             do {
-                if args[1] == "--convert" {
+                if args[1] == "--check-update" {
+                    let mine = args.count >= 3 ? args[2] : await Brand.version, release = try await UpdateChecker.latest()
+                    print(UpdateChecker.isNewer(release.version, than: mine) ? "saiu a \(release.version): \(release.html_url)" : "\(mine) está em dia (última: \(release.version))")
+                } else if args[1] == "--convert" {
                     guard args.count >= 4 else { throw ConversionError.invalidOptions("usage: --convert <file> <ext> [outputDir]") }
                     let source = URL(fileURLWithPath: args[2])
                     let ext = args[3].lowercased() == "extract" ? "" : args[3].lowercased()
@@ -36,15 +40,16 @@ enum CommandLineMode {
                     let outputs = try await converter.convert(source: source, target: target, outputDirectory: directory) { _ in }
                     outputs.forEach { print($0.path) }
                 } else {
-                    var files = Array(args.dropFirst(3)).map { URL(fileURLWithPath: $0) }
+                    var words = Array(args.dropFirst(3))
                     var changes: [String: Any] = [:]
                     let known = ToolOptions().saved
-                    while let i = files.firstIndex(where: { $0.lastPathComponent == "--set" }), i + 1 < files.count {
-                        let pair = files[i + 1].lastPathComponent.split(separator: "=", maxSplits: 1).map(String.init)
-                        guard pair.count == 2, let current = known[pair[0]] else { throw ConversionError.invalidOptions("ajuste desconhecido: \(files[i + 1].lastPathComponent)") }
+                    while let i = words.firstIndex(of: "--set"), i + 1 < words.count {
+                        let pair = words[i + 1].split(separator: "=", maxSplits: 1).map(String.init)
+                        guard pair.count == 2, let current = known[pair[0]] else { throw ConversionError.invalidOptions("ajuste desconhecido: \(words[i + 1])") }
                         changes[pair[0]] = current is Bool ? pair[1] == "true" : current is Int ? Int(pair[1]) as Any : current is Double ? Double(pair[1]) as Any : pair[1]
-                        files.removeSubrange(i...(i + 1))
+                        words.removeSubrange(i...(i + 1))
                     }
+                    var files = words.map { URL(fileURLWithPath: $0) }
                     var directory: URL? = nil
                     if let i = files.firstIndex(where: { $0.lastPathComponent == "--out" }), i + 1 < files.count { directory = files[i + 1]; files.removeSubrange(i...(i + 1)) }
                     guard let tool = Tools.all.first(where: { $0.id == args[2] }), !files.isEmpty else { throw ConversionError.invalidOptions("usage: --tool <toolId> <file...> [--out dir]") }

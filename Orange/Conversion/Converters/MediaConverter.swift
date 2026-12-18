@@ -127,30 +127,30 @@ enum FFmpeg {
         }
     }
 
-    static func videoOptions(for ext: String, source: StreamInfo) async -> [String] {
+    static func videoOptions(for ext: String, source: StreamInfo, quality: VideoQuality = .balanced) async -> [String] {
         let evenScale = "scale=trunc(iw/2)*2:trunc(ih/2)*2"
         let h264 = await pick(["libx264", "h264_videotoolbox"])
         switch ext {
         case "mp4", "mov":
             var opts = ["-c:v", h264, "-pix_fmt", "yuv420p", "-vf", evenScale, "-movflags", "+faststart"]
-            opts += h264 == "libx264" ? ["-preset", "medium", "-crf", "23"] : ["-b:v", "6M"]
+            opts += h264 == "libx264" ? ["-preset", "medium", "-crf", quality.crf] : ["-b:v", quality.bitrate]
             opts += source.hasAudio ? ["-c:a", "aac", "-b:a", "192k"] : ["-an"]
             return opts
         case "mkv":
             var opts = ["-c:v", h264, "-pix_fmt", "yuv420p", "-vf", evenScale]
-            opts += h264 == "libx264" ? ["-preset", "medium", "-crf", "23"] : ["-b:v", "6M"]
+            opts += h264 == "libx264" ? ["-preset", "medium", "-crf", quality.crf] : ["-b:v", quality.bitrate]
             opts += source.hasAudio ? ["-c:a", "aac", "-b:a", "192k"] : ["-an"]
             return opts
         case "webm":
             let vp9 = await hasEncoder("libvpx-vp9")
-            var opts = vp9 ? ["-c:v", "libvpx-vp9", "-crf", "32", "-b:v", "0", "-row-mt", "1", "-deadline", "good", "-cpu-used", "2"] : ["-c:v", "libvpx", "-b:v", "4M"]
+            var opts = vp9 ? ["-c:v", "libvpx-vp9", "-crf", quality.vp9, "-b:v", "0", "-row-mt", "1", "-deadline", "good", "-cpu-used", "2"] : ["-c:v", "libvpx", "-b:v", "4M"]
             opts += ["-pix_fmt", "yuv420p", "-vf", evenScale]
             opts += source.hasAudio ? ["-c:a", await pick(["libopus", "libvorbis"]), "-b:a", "128k"] : ["-an"]
             return opts
         case "avi":
-            return ["-c:v", "mpeg4", "-q:v", "4", "-vf", evenScale] + (source.hasAudio ? ["-c:a", "libmp3lame", "-b:a", "192k"] : ["-an"])
+            return ["-c:v", "mpeg4", "-q:v", quality.qscale, "-vf", evenScale] + (source.hasAudio ? ["-c:a", "libmp3lame", "-b:a", "192k"] : ["-an"])
         case "wmv":
-            return ["-c:v", "wmv2", "-q:v", "4", "-vf", evenScale] + (source.hasAudio ? ["-c:a", "wmav2", "-b:a", "192k"] : ["-an"])
+            return ["-c:v", "wmv2", "-q:v", quality.qscale, "-vf", evenScale] + (source.hasAudio ? ["-c:a", "wmav2", "-b:a", "192k"] : ["-an"])
         case "gif":
             let width = min(source.width == 0 ? 480 : source.width, 640)
             return ["-vf", "fps=12,scale=\(width):-1:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=128[p];[s1][p]paletteuse=dither=bayer:bayer_scale=5", "-loop", "0", "-an"]
@@ -160,7 +160,18 @@ enum FFmpeg {
     }
 }
 
+/// Qualidade ao trocar o formato do vídeo (Ajustes). As ferramentas usam sempre a equilibrada.
+enum VideoQuality: String, CaseIterable { case small, balanced, high
+    var title: String { switch self { case .small: return "Arquivo menor"; case .balanced: return "Equilibrada"; case .high: return "Alta" } }
+    var crf: String { switch self { case .small: return "28"; case .balanced: return "23"; case .high: return "17" } }
+    var bitrate: String { switch self { case .small: return "3M"; case .balanced: return "6M"; case .high: return "16M" } }
+    var vp9: String { switch self { case .small: return "38"; case .balanced: return "32"; case .high: return "24" } }
+    var qscale: String { switch self { case .small: return "7"; case .balanced: return "4"; case .high: return "2" } } }
+
 struct MediaConverter: Converter {
+    /// O app copia a escolha dos Ajustes para cá; a linha de comando usa ORANGE_QUALITY ou a equilibrada.
+    static var quality = VideoQuality(rawValue: ProcessInfo.processInfo.environment["ORANGE_QUALITY"] ?? "") ?? .balanced
+
     static let audioOutputs: Set<String> = ["mp3", "m4a", "wav", "flac", "ogg", "opus", "aiff", "wma"]
     static let videoOutputs: Set<String> = ["mp4", "mov", "mkv", "webm", "avi", "wmv", "gif"]
 
@@ -192,7 +203,7 @@ struct MediaConverter: Converter {
         if Self.audioOutputs.contains(target.ext) {
             options = await FFmpeg.audioOptions(for: target.ext)
         } else {
-            options = await FFmpeg.videoOptions(for: target.ext, source: info)
+            options = await FFmpeg.videoOptions(for: target.ext, source: info, quality: Self.quality)
         }
         try await FFmpeg.run(inputs: [source], options: options, output: destination, duration: info.duration > 0 ? info.duration : nil, progress: progress)
         return [destination]

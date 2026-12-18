@@ -10,9 +10,12 @@ WORK=$(mktemp -d)
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$WORK/AppIcon.iconset"
 
 SOURCES=(Orange/**/*.swift)
+PIDS=()
 for ARCH in arm64 x86_64; do
-  swiftc -O -swift-version 5 -suppress-warnings -target $ARCH-apple-macosx14.0 -module-name OrangeCircle $SOURCES -o "$WORK/OrangeCircle-$ARCH"
+  swiftc -O -swift-version 5 -suppress-warnings -target $ARCH-apple-macosx14.0 -module-name OrangeCircle $SOURCES -o "$WORK/OrangeCircle-$ARCH" &
+  PIDS+=($!)
 done
+for PID in $PIDS; do wait $PID; done # com set -e, um erro em qualquer um para aqui
 lipo -create "$WORK/OrangeCircle-arm64" "$WORK/OrangeCircle-x86_64" -output "$WORK/OrangeCircle"
 # mv troca o arquivo de uma vez; sobrescrever um executável em uso invalida a assinatura.
 mv -f "$WORK/OrangeCircle" "$APP/Contents/MacOS/OrangeCircle"

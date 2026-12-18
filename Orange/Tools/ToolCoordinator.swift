@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import UniformTypeIdentifiers
 
 /// Shows the options window for a tool and runs it.
 @MainActor
@@ -30,7 +31,9 @@ final class ToolCoordinator {
     }
 
     func run(tool: FileTool, files: [URL], options: ToolOptions) {
-        guard let first = files.first, let directory = OutputNaming.outputDirectory(for: first) else { return }
+        // O Resolve só acha o proxy na pasta Proxy ao lado do original: aqui a pasta escolhida nos Ajustes não vale.
+        options.proxyBesideSource = tool.id == "proxy" && options.lutPath.isEmpty
+        guard let first = files.first, let directory = options.proxyBesideSource ? first.deletingLastPathComponent() : OutputNaming.outputDirectory(for: first) else { return }
         let title = "\(tool.name.asTitle): \(files.count == 1 ? first.lastPathComponent : "\(files.count) arquivos")"
         let id = OperationCenter.shared.start(title)
         let work = Task.detached(priority: .userInitiated) {
@@ -103,6 +106,30 @@ struct ToolOptionsView: View {
             Picker("Enquadramento", selection: $options.socialFit) { ForEach(SocialFit.allCases) { Text($0.title).tag($0) } }
             Toggle("Ajustar o volume para −14 LUFS", isOn: $options.socialNormalize)
             Text("Sai em MP4 1080p, no fps do original (até 60). No fim, o painel mostra a medição do arquivo.").font(.caption).foregroundStyle(.secondary)
+        case "sheet":
+            Stepper("Colunas: \(options.sheetColumns)", value: $options.sheetColumns, in: 2...8)
+            TextField("Um quadro a cada (segundos)", value: $options.sheetInterval, format: .number)
+            Text("Cada vídeo vira um JPG. Vídeo longo fica com até \(ContactSheet.maxFrames) quadros.").font(.caption).foregroundStyle(.secondary)
+        case "cutout":
+            Toggle("Cortar a sobra em volta", isOn: $options.cutoutTrim)
+            Text("Funciona melhor com uma pessoa ou um objeto bem destacado. Confira o contorno do cabelo.").font(.caption).foregroundStyle(.secondary)
+        case "watermark":
+            filePicker("Logo", $options.watermarkPath, empty: "Escolha um PNG, SVG ou PDF", types: ["png", "svg", "pdf", "jpg", "jpeg", "heic", "tiff", "webp"])
+            Picker("Lugar", selection: $options.watermarkPosition) { ForEach(WatermarkPosition.allCases) { Text($0.title).tag($0) } }
+            slider("Tamanho (% da largura)", $options.watermarkSize, 4...80)
+            slider("Opacidade (%)", $options.watermarkOpacity, 10...100)
+            slider("Distância da borda (%)", $options.watermarkMargin, 0...20)
+        case "proxy":
+            Picker("Tamanho", selection: $options.proxySize) { ForEach(ProxySize.allCases) { Text($0.title).tag($0) } }.pickerStyle(.segmented)
+            Picker("Formato", selection: $options.proxyCodec) { ForEach(ProxyCodec.allCases) { Text($0.title).tag($0) } }
+            filePicker("LUT", $options.lutPath, empty: "Nenhuma", types: ["cube"])
+            Text(options.lutPath.isEmpty ? "Vai para a pasta Proxy, ao lado do original, com o mesmo nome e timecode." : "Com LUT, sai como prévia ao lado do original. Não use como proxy: a cor entraria duas vezes.")
+                .font(.caption).foregroundStyle(.secondary)
+        case "captions":
+            Picker("Idioma da fala", selection: $options.captionLanguage) { ForEach(CaptionLanguage.allCases) { Text($0.title).tag($0) } }
+            Picker("Formato", selection: $options.captionShape) { ForEach(CaptionShape.allCases) { Text($0.title).tag($0) } }
+            LabeledContent("Modelo", value: Captioner.engineName)
+            Text(Captioner.engine() == nil ? Captioner.missing : "Sai um arquivo .srt para importar no Resolve. Revise nomes próprios antes de entregar.").font(.caption).foregroundStyle(.secondary)
         case "metadata":
             Toggle("Remover todos os metadados", isOn: $options.removeMetadata)
             if !options.removeMetadata {
@@ -171,11 +198,23 @@ struct ToolOptionsView: View {
         }
     }
 
+    private func filePicker(_ title: String, _ path: Binding<String>, empty: String, types: [String]) -> some View {
+        LabeledContent(title) {
+            Text(path.wrappedValue.isEmpty ? empty : (path.wrappedValue as NSString).lastPathComponent).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+            if !path.wrappedValue.isEmpty { Button { path.wrappedValue = "" } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.plain).foregroundStyle(.secondary).help("Tirar") }
+            Button("Escolher…") {
+                let panel = NSOpenPanel(); panel.canChooseDirectories = false
+                panel.allowedContentTypes = types.compactMap { UTType(filenameExtension: $0) }
+                if panel.runModal() == .OK, let url = panel.url { path.wrappedValue = url.path }
+            }
+        }
+    }
+
     private func slider(_ title: String, _ value: Binding<Double>, _ range: ClosedRange<Double>) -> some View {
         HStack {
             Text(title).frame(width: 150, alignment: .leading)
             Slider(value: value, in: range)
-            Text(String(format: "%.2f", value.wrappedValue)).font(.caption.monospacedDigit()).frame(width: 44, alignment: .trailing)
+            Text(String(format: range.upperBound - range.lowerBound >= 15 ? "%.1f" : "%.2f", value.wrappedValue).replacingOccurrences(of: ".", with: ",")).font(.caption.monospacedDigit()).frame(width: 44, alignment: .trailing)
         }
     }
 }

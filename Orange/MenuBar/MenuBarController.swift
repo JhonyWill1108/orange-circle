@@ -27,6 +27,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         let settings = AppSettings.shared
         let header = add(menu, settings.isPaused ? "\(Brand.name) está pausado" : "\(Brand.name) \(Brand.version)", nil)
         header.isEnabled = false
+        if let release = UpdateChecker.shared.available { add(menu, "Baixar a versão \(release.version)…", #selector(openUpdate)) }
         menu.addItem(.separator())
 
         let convert = add(menu, "Converter seleção do Finder…", #selector(runConvertSelection), settings.finderHotKeyEnabled ? settings.finderShortcut.character.lowercased() : "")
@@ -41,6 +42,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         add(menu, "Bandeja…", #selector(showShelf))
         menu.addItem(.separator())
         add(menu, "Ajustes…", #selector(showSettings), ",")
+        add(menu, "Verificar atualização…", #selector(checkUpdate))
         add(menu, "Como usar…", #selector(showWelcome))
         menu.addItem(.separator())
         add(menu, "Encerrar \(Brand.name)", #selector(quit), "q")
@@ -85,5 +87,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     @objc private func showShelf() { FloatShelfController.shared.show() }
     @objc private func showSettings() { SettingsWindowController.shared.show() }
     @objc private func showWelcome() { WelcomeWindowController.shared.show() }
+    @objc private func checkUpdate() { UpdateChecker.shared.checkNow() }
+    @objc private func openUpdate() { UpdateChecker.shared.openPage() }
     @objc private func quit() { NSApp.terminate(nil) }
 }

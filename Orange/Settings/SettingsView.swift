@@ -29,12 +29,16 @@ struct SettingsView: View {
                 Picker("Salvar", selection: $settings.outputLocation) {
                     ForEach(OutputLocation.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
+                Picker("Qualidade do vídeo ao converter", selection: $settings.videoQuality) {
+                    ForEach(VideoQuality.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
                 Picker("Terminal", selection: $settings.terminalApp) {
                     ForEach(TerminalApp.allCases) { Text($0.title).tag($0) }
                 }
                 Toggle("Sons", isOn: $settings.soundsEnabled)
                 Toggle("Vibração no trackpad", isOn: $settings.hapticsEnabled)
                 Toggle("Abrir ao iniciar o Mac", isOn: $settings.launchAtLogin)
+                Toggle("Avisar quando sair versão nova (consulta o GitHub uma vez por dia)", isOn: $settings.checkUpdates)
                 Slider(value: $settings.wheelRadius, in: 110...220, step: 10) { Text("Tamanho da roda") }
             }
             Section("Programas auxiliares (opcionais)") {
@@ -45,10 +49,21 @@ struct SettingsView: View {
                         if panel.runModal() == .OK, let url = panel.url { settings.ffmpegPath = url.path }
                     }
                 }
+                HStack {
+                    Text("Modelo da legenda")
+                    Spacer()
+                    Text(settings.whisperModelPath.map { ($0 as NSString).lastPathComponent } ?? "Automático: \(Captioner.engineName)").foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    if settings.whisperModelPath != nil { Button("Automático") { settings.whisperModelPath = nil } }
+                    Button("Escolher…") {
+                        let panel = NSOpenPanel(); panel.canChooseFiles = true; panel.canChooseDirectories = false
+                        if panel.runModal() == .OK, let url = panel.url { settings.whisperModelPath = url.path }
+                    }
+                }
                 ToolStatusRow(tool: .ffmpeg, note: "MP3, OGG, MKV, WebM, GIF, AVIF")
                 ToolStatusRow(tool: .cwebp, note: "WebP")
                 ToolStatusRow(tool: .soffice, note: "PowerPoint, Word .doc, Excel .xls")
                 ToolStatusRow(tool: .unar, note: "RAR e 7z")
+                ToolStatusRow(tool: .whisper, note: "legenda automática")
                 ToolStatusRow(tool: .exiftool, note: "metadados avançados")
             }
         }

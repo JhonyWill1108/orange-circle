@@ -6,6 +6,7 @@ import Foundation
 enum ToolLocator {
     enum Tool: String, CaseIterable {
         case ffmpeg, ffprobe, cwebp, exiftool, soffice, unar, unrar, zip, unzip, tar, gzip, ditto
+        case whisper = "whisper-cli", mlxWhisper = "mlx_whisper"
     }
 
     private static var cache: [Tool: URL?] = [:]
@@ -42,7 +43,7 @@ enum ToolLocator {
             candidates.append("/Applications/LibreOffice.app/Contents/MacOS/soffice")
             candidates.append(("~/Applications/LibreOffice.app/Contents/MacOS/soffice" as NSString).expandingTildeInPath)
         }
-        let dirs = ["/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin", "/usr/bin", "/bin"]
+        let dirs = ["/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin", "/usr/bin", "/bin", ("~/.local/bin" as NSString).expandingTildeInPath]
             + (ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator: ":").map(String.init)
         candidates += dirs.map { "\($0)/\(tool.rawValue)" }
         for path in candidates where fm.isExecutableFile(atPath: path) {
