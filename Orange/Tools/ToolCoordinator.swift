@@ -66,6 +66,8 @@ struct ToolOptionsView: View {
             Form { fields }
                 .formStyle(.grouped)
                 .scrollContentBackground(.hidden)
+                // O Form rola sozinho e não tem altura própria: sem isto a janela encolhe e esconde as opções.
+                .frame(minHeight: 200, idealHeight: 300)
             Divider()
             HStack {
                 Text(files.count == 1 ? files[0].lastPathComponent : "\(files.count) arquivos").font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
