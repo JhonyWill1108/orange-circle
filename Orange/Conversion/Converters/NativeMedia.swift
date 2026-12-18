@@ -47,10 +47,11 @@ enum NativeMedia {
                 try? await Task.sleep(nanoseconds: 200_000_000)
             }
         }
-        await session.export()
+        await withTaskCancellationHandler { await session.export() } onCancel: { session.cancelExport() }
         ticker.cancel()
         guard session.status == .completed else {
             try? FileManager.default.removeItem(at: destination)
+            if session.status == .cancelled { throw ConversionError.cancelled }
             throw session.error ?? ConversionError.writeFailed(destination.lastPathComponent)
         }
         progress(1)

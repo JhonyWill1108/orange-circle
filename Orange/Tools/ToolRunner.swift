@@ -71,9 +71,14 @@ enum ToolRunner {
             var ext = source.pathExtension.lowercased()
             if ext == "jpeg" { ext = "jpg" }
             let lossy = ["jpg", "heic", "webp", "avif"].contains(ext)
-            if !lossy && targetBytes != nil { ext = "jpg" } // PNG/TIFF/BMP cannot hit a byte target losslessly.
+            let hasAlpha = hasTransparency(image)
+            // PNG/TIFF/BMP não chegam a um tamanho exato sem perda. Sem transparência viram JPG;
+            // com transparência continuam PNG, para o fundo não ficar preenchido.
+            if !lossy && targetBytes != nil { ext = hasAlpha ? "png" : "jpg" }
             let out = destination(source, dir, suffix: "comprimido", ext: ext)
-            if let targetBytes {
+            if let targetBytes, ext == "png" {
+                try await shrinkPNG(image, to: out, targetBytes: targetBytes)
+            } else if let targetBytes {
                 var low = 0.05, high = 0.95, best: Data? = nil
                 for _ in 0..<8 {
                     let q = (low + high) / 2
@@ -144,6 +149,43 @@ enum ToolRunner {
         default:
             throw ConversionError.unsupported("compress \(category.title)")
         }
+    }
+
+    /// True se algum pixel for transparente. Muitos PNGs têm canal alfa e são opacos: esses podem virar JPG.
+    static func hasTransparency(_ image: CGImage) -> Bool {
+        guard ![.none, .noneSkipFirst, .noneSkipLast].contains(image.alphaInfo) else { return false }
+        let w = image.width, h = image.height
+        guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue) else { return true }
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        guard let data = ctx.data else { return true }
+        let alpha = data.bindMemory(to: UInt8.self, capacity: w * h)
+        for i in 0..<(w * h) where alpha[i] < 255 { return true }
+        return false
+    }
+
+    /// Reduz o PNG até caber no tamanho pedido, mantendo a transparência: tenta o tamanho
+    /// inteiro e, se não couber, procura o maior lado que cabe.
+    private static func shrinkPNG(_ image: CGImage, to out: URL, targetBytes: Int) async throws {
+        let temp = try OutputNaming.temporaryDirectory().appendingPathComponent("t.png")
+        func encoded(_ candidate: CGImage) async throws -> Data {
+            try ImageIOWriter.write(candidate, to: temp, ext: "png", quality: nil)
+            try await PNGOptimizer.quantize(candidate, to: temp)
+            return try Data(contentsOf: temp)
+        }
+        var best = try await encoded(image)
+        if best.count > targetBytes {
+            var low = 16, high = max(image.width, image.height) - 1
+            var found: Data? = nil
+            while low <= high {
+                try Task.checkCancellation()
+                let mid = (low + high) / 2
+                let data = try await encoded(ImageIOWriter.resized(image, maxDimension: mid))
+                if data.count <= targetBytes { found = data; low = mid + 1 } else { high = mid - 1 }
+            }
+            guard let found else { throw ConversionError.invalidOptions("Não deu para chegar a esse tamanho mantendo a transparência. Tente um tamanho maior.") }
+            best = found
+        }
+        try best.write(to: out)
     }
 
     private static func encode(_ image: CGImage, ext: String, quality: Double) throws -> Data {

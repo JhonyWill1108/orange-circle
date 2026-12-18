@@ -13,6 +13,9 @@ enum ProcessRunner {
     static func run(_ executable: URL, _ arguments: [String], currentDirectory: URL? = nil,
                     environment: [String: String]? = nil,
                     onLine: ((String) -> Void)? = nil) async throws -> ProcessResult {
+        try Task.checkCancellation()
+        let box = ProcessBox()
+        return try await withTaskCancellationHandler {
         try await withCheckedThrowingContinuation { continuation in
             let process = Process()
             process.executableURL = executable
@@ -56,10 +59,13 @@ enum ProcessRunner {
                 errData.append(err.fileHandleForReading.readDataToEndOfFile())
                 let result = ProcessResult(status: proc.terminationStatus, stdout: outData, stderr: errData)
                 lock.unlock()
-                continuation.resume(returning: result)
+                if box.isCancelled { continuation.resume(throwing: ConversionError.cancelled) } else { continuation.resume(returning: result) }
             }
-            do { try process.run() } catch { continuation.resume(throwing: error) }
+            do { try process.run() } catch { continuation.resume(throwing: error); return }
+            // Cancelado antes de o processo existir: encerra assim que ele começa.
+            if box.attach(process) { process.terminate() }
         }
+        } onCancel: { box.cancel() }
     }
 
     @discardableResult
@@ -72,5 +78,26 @@ enum ProcessRunner {
             throw ConversionError.processFailed(executable.lastPathComponent, message.isEmpty ? "exit \(result.status)" : String(message.suffix(600)))
         }
         return result
+    }
+}
+
+/// Guarda o processo em andamento para o botão Cancelar conseguir encerrá-lo.
+private final class ProcessBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var process: Process?
+    private var cancelled = false
+
+    var isCancelled: Bool { lock.lock(); defer { lock.unlock() }; return cancelled }
+
+    /// Devolve true se o cancelamento chegou antes do processo.
+    func attach(_ process: Process) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        self.process = process
+        return cancelled
+    }
+
+    func cancel() {
+        lock.lock(); cancelled = true; let running = process; lock.unlock()
+        if let running, running.isRunning { running.terminate() }
     }
 }

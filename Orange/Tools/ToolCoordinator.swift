@@ -31,7 +31,7 @@ final class ToolCoordinator {
         guard let first = files.first, let directory = OutputNaming.outputDirectory(for: first) else { return }
         let title = "\(tool.name.asTitle): \(files.count == 1 ? first.lastPathComponent : "\(files.count) arquivos")"
         let id = OperationCenter.shared.start(title)
-        Task.detached(priority: .userInitiated) {
+        let work = Task.detached(priority: .userInitiated) {
             do {
                 let outputs = try await ToolRunner.run(tool, files: files, options: options, outputDirectory: directory) { value in
                     Task { @MainActor in OperationCenter.shared.progress(id, value) }
@@ -41,6 +41,7 @@ final class ToolCoordinator {
                 await MainActor.run { OperationCenter.shared.fail(id, error) }
             }
         }
+        OperationCenter.shared.onCancel(id) { work.cancel() }
     }
 }
 

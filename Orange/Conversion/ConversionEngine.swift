@@ -37,10 +37,15 @@ final class ConversionEngine {
         // com o mesmo nome não disputam o mesmo arquivo.
         Task.detached(priority: .userInitiated) {
             for (id, file, converter) in jobs {
-                do {
-                    let outputs = try await converter.convert(source: file, target: target, outputDirectory: directory) { value in
+                // Cada arquivo tem a sua tarefa: cancelar um não para o resto do lote.
+                let work = Task {
+                    try await converter.convert(source: file, target: target, outputDirectory: directory) { value in
                         Task { @MainActor in OperationCenter.shared.progress(id, value) }
                     }
+                }
+                await MainActor.run { OperationCenter.shared.onCancel(id) { work.cancel() } }
+                do {
+                    let outputs = try await work.value
                     await MainActor.run { OperationCenter.shared.finish(id, outputs: outputs) }
                 } catch {
                     await MainActor.run { OperationCenter.shared.fail(id, error) }

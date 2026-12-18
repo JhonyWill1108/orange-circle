@@ -1,14 +1,17 @@
 import Foundation
+import SwiftUI
 import AppKit
 
 /// Headless mode used by the test script and handy for scripting:
 ///   "Orange Circle.app/Contents/MacOS/OrangeCircle" --convert <file> <ext> [outputDir]
 ///   "Orange Circle.app/Contents/MacOS/OrangeCircle" --tool <toolId> <file...> [--out dir]
+///   "Orange Circle.app/Contents/MacOS/OrangeCircle" --check-windows   (abre a janela de cada ferramenta e mede)
 /// Prints the produced paths, one per line, and exits non-zero on failure.
 enum CommandLineMode {
     static func runIfRequested() -> Bool {
         let args = CommandLine.arguments
-        guard args.count >= 2, args[1] == "--convert" || args[1] == "--tool" || args[1] == "--list" else { return false }
+        guard args.count >= 2, ["--convert", "--tool", "--list", "--check-windows"].contains(args[1]) else { return false }
+        if args[1] == "--check-windows" { MainActor.assumeIsolated { checkWindows() } }
         if args[1] == "--list" {
             for category in FileCategory.allCases {
                 print("\(category.rawValue): \(FormatCatalog.targets(for: category).map { $0.ext.isEmpty ? "extract" : $0.ext }.joined(separator: " "))")
@@ -48,5 +51,30 @@ enum CommandLineMode {
             exit(status)
         }
         dispatchMain()
+    }
+
+    /// Monta a janela de opções de cada ferramenta e confere se a área dos ajustes aparece.
+    /// Sem ajustes visíveis a janela fica só com o topo e os botões (cerca de 160 pontos).
+    @MainActor
+    private static func checkWindows() -> Never {
+        _ = NSApplication.shared
+        let samples: [FileCategory: String] = [.image: "foto.jpg", .video: "video.mp4", .audio: "audio.mp3", .pdf: "doc.pdf"]
+        let minimum: CGFloat = 250
+        var failures = 0
+        for tool in Tools.all {
+            for category in tool.categories.sorted(by: { $0.rawValue < $1.rawValue }) {
+                guard let name = samples[category] else { continue }
+                let count = tool.multiplicity == .multipleRequired ? 2 : 1
+                let files = (1...count).map { URL(fileURLWithPath: "/tmp/\($0)-\(name)") }
+                let view = NSHostingView(rootView: ToolOptionsView(tool: tool, files: files, options: ToolOptions(), onRun: {}, onCancel: {}))
+                view.layoutSubtreeIfNeeded()
+                let height = view.fittingSize.height
+                let ok = height >= minimum
+                if !ok { failures += 1 }
+                print("\(ok ? "ok  " : "FAIL") janela \(tool.id) (\(category.rawValue)): \(Int(height)) pt")
+            }
+        }
+        print(failures == 0 ? "todas as janelas mostram os ajustes" : "\(failures) janela(s) sem os ajustes visíveis")
+        exit(failures == 0 ? 0 : 1)
     }
 }

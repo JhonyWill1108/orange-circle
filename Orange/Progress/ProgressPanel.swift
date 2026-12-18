@@ -63,6 +63,12 @@ struct ProgressPanelView: View {
                 }
             }
             Spacer(minLength: 0)
+            if item.state == .running {
+                Button { center.cancel(item.id) } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(Brand.secondaryText).frame(width: 24, height: 24).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).help("Cancelar").accessibilityLabel("Cancelar")
+            }
             if !item.outputs.isEmpty {
                 Button { NSWorkspace.shared.activateFileViewerSelecting(item.outputs) } label: {
                     Image(systemName: "magnifyingglass").foregroundStyle(Brand.teal).frame(width: 24, height: 24).contentShape(Rectangle())
@@ -78,6 +84,7 @@ struct ProgressPanelView: View {
         case .running: Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(Brand.teal)
         case .done: Image(systemName: "checkmark.circle.fill").foregroundStyle(Brand.teal)
         case .failed: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Brand.orange)
+        case .cancelled: Image(systemName: "xmark.circle").foregroundStyle(Brand.secondaryText)
         }
     }
 }

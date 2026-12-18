@@ -3,7 +3,7 @@ import SwiftUI
 import AppKit
 
 struct OperationItem: Identifiable {
-    enum State: Equatable { case running, done, failed(String) }
+    enum State: Equatable { case running, done, failed(String), cancelled }
     let id = UUID()
     var title: String
     var detail: String = ""
@@ -16,6 +16,22 @@ struct OperationItem: Identifiable {
 final class OperationCenter: ObservableObject {
     static let shared = OperationCenter()
     @Published var items: [OperationItem] = []
+    /// O que encerra cada operação em andamento, para o botão Cancelar.
+    private var cancellers: [UUID: () -> Void] = [:]
+
+    func onCancel(_ id: UUID, _ cancel: @escaping () -> Void) {
+        if isCancelled(id) { cancel() } else { cancellers[id] = cancel }
+    }
+
+    func isCancelled(_ id: UUID) -> Bool { items.first { $0.id == id }?.state == .cancelled }
+
+    func cancel(_ id: UUID) {
+        guard let index = items.firstIndex(where: { $0.id == id }), items[index].state == .running else { return }
+        items[index].state = .cancelled
+        items[index].detail = "Cancelado"
+        cancellers.removeValue(forKey: id)?()
+        ProgressPanelController.shared.operationEnded()
+    }
 
     func start(_ title: String, detail: String = "") -> UUID {
         let item = OperationItem(title: title, detail: detail)
@@ -31,7 +47,8 @@ final class OperationCenter: ObservableObject {
     }
 
     func finish(_ id: UUID, outputs: [URL]) {
-        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
+        cancellers[id] = nil
+        guard let index = items.firstIndex(where: { $0.id == id }), items[index].state != .cancelled else { return }
         items[index].progress = 1
         items[index].state = .done
         items[index].outputs = outputs
@@ -42,7 +59,14 @@ final class OperationCenter: ObservableObject {
     }
 
     func fail(_ id: UUID, _ error: Error) {
-        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
+        cancellers[id] = nil
+        guard let index = items.firstIndex(where: { $0.id == id }), items[index].state != .cancelled else { return }
+        if error is CancellationError || { if case ConversionError.cancelled = error { return true }; return false }() {
+            items[index].state = .cancelled
+            items[index].detail = "Cancelado"
+            ProgressPanelController.shared.operationEnded()
+            return
+        }
         items[index].state = .failed(error.localizedDescription)
         items[index].detail = error.localizedDescription
         ProgressPanelController.shared.operationEnded()

@@ -38,5 +38,8 @@ if [ -f fixtures/h264.mp4 ]; then # só com o macOS, sem ffmpeg
   export ORANGE_NO_FFMPEG=1
   run h264.mp4 mov; run sample.mp4 mov; run h264.mov mp4; run sample.wav m4a; run sample.wav aiff; run sample.wav flac; run sample.m4a wav
 fi
+# Janelas de opções: cada ferramenta precisa mostrar os ajustes (o erro da 1.1.0 escondia todos).
+if out=$("$BIN" --check-windows 2>&1); then echo "ok    janelas: $(echo "$out" | tail -1)"; pass=$((pass+1));
+else echo "$out" | grep FAIL; echo "FAIL  janelas: $(echo "$out" | tail -1)"; fail=$((fail+1)); fi
 echo "passed: $pass  failed: $fail"
 [ $fail -eq 0 ]
